@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'react-toastify';
 import {
   Bookmark,
   Zap,
@@ -27,12 +28,14 @@ import {
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import GstRateSelect from '../ui/GstRateSelect';
+import ConfirmDialog from '../ui/ConfirmDialog';
 import useBodyScrollLock from '../../hooks/useBodyScrollLock';
 
 export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectTemplate }) {
   useBodyScrollLock(Boolean(isOpen));
 
   const [profiles, setProfiles] = useState([]);
+  const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const [buyers, setBuyers] = useState([]);
   const [shippers, setShippers] = useState([]);
   const [editingProfile, setEditingProfile] = useState(null);
@@ -264,10 +267,10 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
     });
   };
 
-  const handleSaveForm = (e) => {
+  const handleSaveForm = async (e) => {
     e.preventDefault();
     if (!formData.name) {
-      alert('Please enter a Template / Preset Name.');
+      toast.error('Please enter a Template / Preset Name.');
       return;
     }
 
@@ -320,17 +323,23 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
       items: formData.items,
     };
 
-    saveBillingProfile(payload);
-    loadProfiles();
+    await saveBillingProfile(payload);
+    await loadProfiles();
     setIsCreating(false);
     setEditingProfile(null);
+    toast.success(`Template "${formData.name}" saved!`);
   };
 
   const handleDelete = (id) => {
-    if (window.confirm('Delete this custom template?')) {
-      deleteBillingProfile(id);
-      loadProfiles();
-    }
+    setDeleteConfirmId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteConfirmId) return;
+    await deleteBillingProfile(deleteConfirmId);
+    setDeleteConfirmId(null);
+    await loadProfiles();
+    toast.success('Template deleted.');
   };
 
   return (
@@ -967,6 +976,15 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
           )}
         </div>
       </div>
+      <ConfirmDialog
+        isOpen={Boolean(deleteConfirmId)}
+        onClose={() => setDeleteConfirmId(null)}
+        onConfirm={confirmDelete}
+        title="Delete Template"
+        message="Are you sure you want to delete this custom template?"
+        confirmText="Delete"
+        variant="danger"
+      />
     </div>
   );
 }

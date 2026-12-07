@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import {
   Printer,
   Eye,
@@ -484,7 +485,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
     setShowSavePresetModal(true);
   };
 
-  const confirmSavePreset = (e) => {
+  const confirmSavePreset = async (e) => {
     e?.preventDefault();
     const presetName = presetNameInput;
     if (!presetName || !presetName.trim()) return;
@@ -539,9 +540,9 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
       items: items,
     };
 
-    saveBillingProfile(payload);
+    await saveBillingProfile(payload);
     refreshDirectories();
-    alert(`Template "${presetName.trim()}" saved successfully!`);
+    toast.success(`Template "${presetName.trim()}" saved successfully!`);
   };
 
   const handleSelectBuyer = (buyerName) => {
@@ -584,7 +585,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
 
   const handleSaveCurrentBuyer = () => {
     if (!formData.buyerName) {
-      alert('Please enter a Buyer Company Name first.');
+      toast.error('Please enter a Buyer Company Name first.');
       return;
     }
     saveBuyer({
@@ -596,12 +597,12 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
       phone: formData.contactNumber,
     });
     setSavedBuyers(getSavedBuyers());
-    alert(`Saved "${formData.buyerName}" to Customer Directory!`);
+    toast.success(`Saved "${formData.buyerName}" to Customer Directory!`);
   };
 
   const handleSaveCurrentShipper = () => {
     if (!formData.consigneeName) {
-      alert('Please enter a Destination / Shipper Name first.');
+      toast.error('Please enter a Destination / Shipper Name first.');
       return;
     }
     saveShipper({
@@ -611,7 +612,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
       gstin: formData.consigneeGstin,
     });
     setSavedShippers(getSavedShippers());
-    alert(`Saved "${formData.consigneeName}" to Destination Directory!`);
+    toast.success(`Saved "${formData.consigneeName}" to Destination Directory!`);
   };
 
   const handleItemChange = (index, field, value) => {
@@ -748,7 +749,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
 
   const handleSave = async () => {
     if (isExpired) {
-      alert(`Subscription Expired: Your plan has expired or been cancelled. Creating and saving documents is locked. Please contact your administrator to renew.`);
+      toast.error('Subscription Expired: Your plan has expired or been cancelled. Creating and saving documents is locked. Please contact your administrator to renew.');
       return;
     }
     setLoading(true);
@@ -793,7 +794,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
 
       navigate('/billing');
     } catch (err) {
-      alert('Failed to save document: ' + err.message);
+      toast.error('Failed to save document: ' + err.message);
     } finally {
       setLoading(false);
     }
@@ -801,7 +802,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
 
   const handleSaveAndPrint = async () => {
     if (isExpired) {
-      alert(`Subscription Expired: Your plan has expired or been cancelled. Creating and saving documents is locked. Please contact your administrator to renew.`);
+      toast.error('Subscription Expired: Your plan has expired or been cancelled. Creating and saving documents is locked. Please contact your administrator to renew.');
       return;
     }
     setLoading(true);
@@ -850,7 +851,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
         return;
       }
     } catch (err) {
-      alert('Failed to save and print invoice: ' + err.message);
+      toast.error('Failed to save and print invoice: ' + err.message);
     } finally {
       setLoading(false);
     }
@@ -863,7 +864,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
       const dlNumber = currentDocument?.documentNumber || formData.invoiceNumber || 'Tax_Invoice';
       await downloadDocumentPDF(documentId, `${dlNumber}.pdf`);
     } catch (err) {
-      alert('Error downloading PDF: ' + err.message);
+      toast.error('Error downloading PDF: ' + err.message);
     } finally {
       setDownloadingPdf(false);
     }

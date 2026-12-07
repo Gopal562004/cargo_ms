@@ -254,15 +254,15 @@ export async function syncOnlineTemplates() {
   const key = getUserScopedKey(STORAGE_KEY_BASE);
   try {
     const res = await api.get('/templates?documentType=TAX_INVOICE');
-    const dbTemplates = res?.data?.data?.templates || res?.data?.templates || [];
-    if (Array.isArray(dbTemplates) && dbTemplates.length > 0) {
+    const dbTemplates = res?.data?.data?.templates || res?.data?.templates;
+    if (Array.isArray(dbTemplates)) {
       const formatted = dbTemplates.map((t) => ({
+        ...(t.data || {}),
         id: t.id,
         name: t.name,
         description: t.description || '',
-        category: 'Full Invoice Template',
+        category: t.data?.category || 'Full Invoice Template',
         isDefault: t.isDefault,
-        ...(t.data || {}),
       }));
       localStorage.setItem(key, JSON.stringify(formatted));
       return formatted;
@@ -297,41 +297,6 @@ export function getSavedBillingProfiles() {
       localStorage.setItem(key, JSON.stringify(DEFAULT_BILLING_PROFILES));
       return DEFAULT_BILLING_PROFILES;
     }
-    if (profiles.length === 0) {
-      return [];
-    }
-
-    // If legacy sensitive templates are present in the cached array
-    if (hasLegacySensitiveData(raw)) {
-      // 1. Preserve any user-created custom templates
-      const userCustomProfiles = profiles.filter((p) => {
-        const isBuiltInId = ['tpl_standard_invoice', 'tpl_acme_chem', 'tpl_apex_freight', 'tpl_metro_cargo', 'tpl_multi_gst', 'tpl_dgr_standard', 'tpl_takai_doc', 'tpl_efficient_drums', 'tpl_manifest_express'].includes(p.id);
-        const isBuiltInName = /INV DGR|Takai Chemtech|Efficient Freight|Manifest Express|Standard Tax Invoice/i.test(p.name || '');
-        return !p.isBuiltIn && !isBuiltInId && !isBuiltInName;
-      });
-
-      // 2. Sanitize any legacy fields inside user custom templates (if they based it on old DGR)
-      const sanitizedUserProfiles = userCustomProfiles.map((p) => {
-        if (!hasLegacySensitiveData(p)) return p;
-        return {
-          ...p,
-          companyDetails: {
-            ...p.companyDetails,
-            companyName: hasLegacySensitiveData(p.companyDetails?.companyName) ? 'STANDARD PACKAGING CO' : p.companyDetails?.companyName,
-            companyPan: hasLegacySensitiveData(p.companyDetails?.companyPan) ? 'XXXXX1234X' : p.companyDetails?.companyPan,
-            companyGstin: hasLegacySensitiveData(p.companyDetails?.companyGstin) ? '27XXXXX1234X1Z5' : p.companyDetails?.companyGstin,
-            accountNumber: hasLegacySensitiveData(p.companyDetails?.accountNumber) ? '9876XXXXX0012' : p.companyDetails?.accountNumber,
-            ifscCode: hasLegacySensitiveData(p.companyDetails?.ifscCode) ? 'HDFC0000XXX' : p.companyDetails?.ifscCode,
-          },
-        };
-      });
-
-      // 3. Merge clean built-in templates with the preserved user custom templates
-      const merged = [...DEFAULT_BILLING_PROFILES, ...sanitizedUserProfiles];
-      localStorage.setItem(key, JSON.stringify(merged));
-      return merged;
-    }
-
     return profiles;
   } catch (err) {
     console.error('Error loading billing profiles:', err);
@@ -342,7 +307,7 @@ export function getSavedBillingProfiles() {
 /**
  * Save a new or updated billing profile / template
  */
-export function saveBillingProfile(profile) {
+export async function saveBillingProfile(profile) {
   const key = getUserScopedKey(STORAGE_KEY_BASE);
   const all = getSavedBillingProfiles();
   const id = profile.id || `custom_${Date.now()}`;
@@ -362,18 +327,24 @@ export function saveBillingProfile(profile) {
 
   localStorage.setItem(key, JSON.stringify(updated));
 
-  // Sync to Neon PostgreSQL online in the background
+  // Sync to Neon PostgreSQL online and keep server ID in sync
   try {
-    api.post('/templates', {
+    const res = await api.post('/templates', {
       id: newProfile.id,
       name: newProfile.name,
       description: newProfile.description || 'Full Invoice Template',
       documentType: 'TAX_INVOICE',
       isDefault: Boolean(newProfile.isDefault),
       data: newProfile,
-    }).catch((err) => console.warn('Background online template save error:', err));
-  } catch (e) {
-    // Ignore offline error
+    });
+    const saved = res?.data?.data?.template || res?.data?.template;
+    if (saved?.id && saved.id !== newProfile.id) {
+      newProfile.id = saved.id;
+      const reupdated = updated.map((p) => (p.id === id ? newProfile : p));
+      localStorage.setItem(key, JSON.stringify(reupdated));
+    }
+  } catch (err) {
+    console.warn('Online template save error:', err);
   }
 
   return newProfile;
@@ -382,17 +353,17 @@ export function saveBillingProfile(profile) {
 /**
  * Delete any billing profile / template
  */
-export function deleteBillingProfile(profileId) {
+export async function deleteBillingProfile(profileId) {
   const key = getUserScopedKey(STORAGE_KEY_BASE);
   const all = getSavedBillingProfiles();
   const filtered = all.filter((p) => p.id !== profileId);
   localStorage.setItem(key, JSON.stringify(filtered));
 
-  // Delete from Neon PostgreSQL online in the background
+  // Delete from Neon PostgreSQL online
   try {
-    api.delete(`/templates/${profileId}`).catch((err) => console.warn('Background online template delete error:', err));
-  } catch (e) {
-    // Ignore offline error
+    await api.delete(`/templates/${profileId}`);
+  } catch (err) {
+    console.warn('Online template delete error:', err);
   }
 
   return true;

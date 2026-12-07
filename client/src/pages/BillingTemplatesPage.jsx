@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import {
   Bookmark,
   RotateCcw,
@@ -50,12 +51,14 @@ import {
 } from '../services/billingProfileService';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { useThemeStore } from '../store/themeStore';
 
 export default function BillingTemplatesPage() {
   const navigate = useNavigate();
   const { theme } = useThemeStore();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [confirmState, setConfirmState] = useState({ isOpen: false, title: '', message: '', confirmText: 'Confirm', variant: 'danger', onConfirm: null });
 
   // Active Main Tab: 'TEMPLATES' | 'ITEMS' | 'PARTIES' | 'NUMBERING'
   const tabFromUrl = searchParams.get('tab');
@@ -187,11 +190,19 @@ export default function BillingTemplatesPage() {
   };
 
   const handleResetNumbering = () => {
-    if (window.confirm('Reset numbering settings to default (INV/001/2026-27)?')) {
-      saveNumberingSettings(DEFAULT_NUMBERING_SETTINGS);
-      setNumberingForm(DEFAULT_NUMBERING_SETTINGS);
-      showNotification('Numbering settings restored to default.');
-    }
+    setConfirmState({
+      isOpen: true,
+      title: 'Reset Numbering Settings',
+      message: 'Reset numbering settings to default (INV/001/2026-27)?',
+      confirmText: 'Reset',
+      variant: 'warning',
+      onConfirm: () => {
+        saveNumberingSettings(DEFAULT_NUMBERING_SETTINGS);
+        setNumberingForm(DEFAULT_NUMBERING_SETTINGS);
+        showNotification('Numbering settings restored to default.');
+        setConfirmState((p) => ({ ...p, isOpen: false }));
+      },
+    });
   };
 
   // --------------------------------------------------------------------------
@@ -224,7 +235,7 @@ export default function BillingTemplatesPage() {
   const handleSaveItemPreset = (e) => {
     e.preventDefault();
     if (!itemPresetForm.description) {
-      alert('Please enter Item / Service Description.');
+      toast.error('Please enter Item / Service Description.');
       return;
     }
     const label = itemPresetForm.label || `+ ${itemPresetForm.description} (${itemPresetForm.hsnCode || 'HSN'})`;
@@ -239,19 +250,35 @@ export default function BillingTemplatesPage() {
   };
 
   const handleDeleteItemPreset = (id) => {
-    if (window.confirm('Delete this item preset from directory?')) {
-      deleteItemPreset(id);
-      loadAllData();
-      showNotification('Item preset removed from directory.');
-    }
+    setConfirmState({
+      isOpen: true,
+      title: 'Delete Item Preset',
+      message: 'Delete this item preset from directory?',
+      confirmText: 'Delete',
+      variant: 'danger',
+      onConfirm: () => {
+        deleteItemPreset(id);
+        loadAllData();
+        showNotification('Item preset removed from directory.');
+        setConfirmState((p) => ({ ...p, isOpen: false }));
+      },
+    });
   };
 
   const handleResetItemPresets = () => {
-    if (window.confirm('Reset all item presets to built-in standard logistics list?')) {
-      resetItemPresetsToDefault();
-      loadAllData();
-      showNotification('Item presets restored to default.');
-    }
+    setConfirmState({
+      isOpen: true,
+      title: 'Reset Item Presets',
+      message: 'Reset all item presets to built-in standard logistics list?',
+      confirmText: 'Reset',
+      variant: 'warning',
+      onConfirm: () => {
+        resetItemPresetsToDefault();
+        loadAllData();
+        showNotification('Item presets restored to default.');
+        setConfirmState((p) => ({ ...p, isOpen: false }));
+      },
+    });
   };
 
   // --------------------------------------------------------------------------
@@ -292,7 +319,7 @@ export default function BillingTemplatesPage() {
   const handleSaveParty = (e) => {
     e.preventDefault();
     if (!partyForm.name?.trim()) {
-      alert('Please enter Company / Party Name.');
+      toast.error('Please enter Company / Party Name.');
       return;
     }
     saveParty(partyForm);
@@ -303,19 +330,35 @@ export default function BillingTemplatesPage() {
   };
 
   const handleDeleteParty = (id) => {
-    if (window.confirm('Delete this company from directory?')) {
-      deleteParty(id);
-      loadAllData();
-      showNotification('Company removed from directory.');
-    }
+    setConfirmState({
+      isOpen: true,
+      title: 'Delete Company',
+      message: 'Delete this company from directory?',
+      confirmText: 'Delete',
+      variant: 'danger',
+      onConfirm: () => {
+        deleteParty(id);
+        loadAllData();
+        showNotification('Company removed from directory.');
+        setConfirmState((p) => ({ ...p, isOpen: false }));
+      },
+    });
   };
 
   const handleResetParties = () => {
-    if (window.confirm('Reset directory back to default standard companies?')) {
-      resetPartiesToDefault();
-      loadAllData();
-      showNotification('Directory restored to defaults.');
-    }
+    setConfirmState({
+      isOpen: true,
+      title: 'Reset Company Directory',
+      message: 'Reset directory back to default standard companies?',
+      confirmText: 'Reset',
+      variant: 'warning',
+      onConfirm: () => {
+        resetPartiesToDefault();
+        loadAllData();
+        showNotification('Directory restored to defaults.');
+        setConfirmState((p) => ({ ...p, isOpen: false }));
+      },
+    });
   };
 
   // --------------------------------------------------------------------------
@@ -406,10 +449,10 @@ export default function BillingTemplatesPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSaveTemplate = (e) => {
+  const handleSaveTemplate = async (e) => {
     e.preventDefault();
     if (!templateForm.name) {
-      alert('Please enter a Template Name.');
+      toast.error('Please enter a Template Name.');
       return;
     }
 
@@ -454,27 +497,43 @@ export default function BillingTemplatesPage() {
       items: templateForm.items,
     };
 
-    saveBillingProfile(payload);
-    loadAllData();
+    await saveBillingProfile(payload);
+    await loadAllData();
     setIsEditingTemplate(false);
     setEditingTemplate(null);
     showNotification(`Template "${templateForm.name}" saved successfully!`);
   };
 
   const handleDeleteTemplate = (id) => {
-    if (window.confirm('Delete this template permanently?')) {
-      deleteBillingProfile(id);
-      loadAllData();
-      showNotification('Template deleted.');
-    }
+    setConfirmState({
+      isOpen: true,
+      title: 'Delete Template',
+      message: 'Delete this template permanently?',
+      confirmText: 'Delete',
+      variant: 'danger',
+      onConfirm: async () => {
+        await deleteBillingProfile(id);
+        await loadAllData();
+        showNotification('Template deleted.');
+        setConfirmState((p) => ({ ...p, isOpen: false }));
+      },
+    });
   };
 
   const handleResetDefaults = () => {
-    if (window.confirm('Reset all templates to the original standard templates?')) {
-      resetBillingProfilesToDefault();
-      loadAllData();
-      showNotification('Reset templates to default standard successfully!');
-    }
+    setConfirmState({
+      isOpen: true,
+      title: 'Reset Templates',
+      message: 'Reset all templates to the original standard templates?',
+      confirmText: 'Reset',
+      variant: 'warning',
+      onConfirm: () => {
+        resetBillingProfilesToDefault();
+        loadAllData();
+        showNotification('Reset templates to default standard successfully!');
+        setConfirmState((p) => ({ ...p, isOpen: false }));
+      },
+    });
   };
 
   const handleUseTemplate = (p) => {
@@ -1856,6 +1915,16 @@ export default function BillingTemplatesPage() {
           </div>
         );
       })()}
+
+      <ConfirmDialog
+        isOpen={confirmState.isOpen}
+        onClose={() => setConfirmState((p) => ({ ...p, isOpen: false }))}
+        onConfirm={confirmState.onConfirm}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmText={confirmState.confirmText}
+        variant={confirmState.variant}
+      />
     </div>
   );
 }
