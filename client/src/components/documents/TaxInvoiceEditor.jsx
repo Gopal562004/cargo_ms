@@ -476,9 +476,19 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
     }
   };
 
+  const [showSavePresetModal, setShowSavePresetModal] = useState(false);
+  const [presetNameInput, setPresetNameInput] = useState('');
+
   const handleSaveCurrentAsPreset = () => {
-    const presetName = prompt('Enter a name for this template preset:', formData.buyerName ? `${formData.buyerName} Standard` : 'Custom Invoice Template');
+    setPresetNameInput(formData.buyerName ? `${formData.buyerName} Standard` : 'Custom Invoice Template');
+    setShowSavePresetModal(true);
+  };
+
+  const confirmSavePreset = (e) => {
+    e?.preventDefault();
+    const presetName = presetNameInput;
     if (!presetName || !presetName.trim()) return;
+    setShowSavePresetModal(false);
 
     const payload = {
       name: presetName.trim(),
@@ -1691,6 +1701,44 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
           documentId={documentId}
           title={`Tax Invoice ${formData.invoiceNumber || ''}`}
         />
+      )}
+      {/* Save as Template Modal */}
+      {showSavePresetModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 print:hidden">
+          <form
+            onSubmit={confirmSavePreset}
+            className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-lg shadow-2xl p-5 space-y-4"
+          >
+            <h3 className="text-sm font-bold text-slate-100">Save as Invoice Template</h3>
+            <p className="text-xs text-slate-400">
+              Enter a name for this template preset so you can reuse it later.
+            </p>
+            <input
+              type="text"
+              autoFocus
+              value={presetNameInput}
+              onChange={(e) => setPresetNameInput(e.target.value)}
+              placeholder="e.g. DGR Global Standard"
+              className="w-full px-3 py-2 text-xs rounded bg-slate-950 border border-slate-700 text-slate-100 focus:outline-none focus:border-indigo-500"
+              required
+            />
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowSavePresetModal(false)}
+                className="px-3 py-1.5 text-xs rounded border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-3 py-1.5 text-xs font-semibold rounded bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer"
+              >
+                Save Template
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );

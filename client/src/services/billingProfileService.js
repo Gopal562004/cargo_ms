@@ -516,10 +516,35 @@ export function getNextInvoiceNumber(existingDocuments = []) {
     }
   }
 
+  // If no documents matched the configured prefix (e.g. default 'INV/'),
+  // auto-detect the prefix from existing active sales invoices (e.g. 'DGR/025/2026-27')
+  let effectivePrefix = prefix;
+  if (maxSeq === baseStartSeq - 1 && Array.isArray(existingDocuments)) {
+    const anyPrefixPattern = new RegExp(`^([A-Z0-9-]+\\/)(\\d+).*?(${escapedFy}|${fyShort})`, 'i');
+    for (const doc of existingDocuments) {
+      const isPurchase =
+        doc.data?.invoiceKind === 'PURCHASE' ||
+        doc.data?.isPurchase === true ||
+        (doc.title || '').toLowerCase().includes('purchase');
+      const isCancelled = doc.status === 'CANCELLED' || doc.data?.isDeleted === true;
+      if (!isPurchase && !isCancelled && (doc.documentType === 'TAX_INVOICE' || doc.data?.invoiceNumber)) {
+        const invNo = doc.documentNumber || doc.data?.invoiceNumber || '';
+        const match = invNo.match(anyPrefixPattern);
+        if (match) {
+          const seq = parseInt(match[2], 10);
+          if (!isNaN(seq) && seq > maxSeq) {
+            maxSeq = seq;
+            effectivePrefix = match[1];
+          }
+        }
+      }
+    }
+  }
+
   const nextSeq = maxSeq + 1;
   const paddedSeq = nextSeq.toString().padStart(padding, '0');
   const suffix = activeProfile?.suffix ? `/${activeProfile.suffix}` : '';
-  return `${prefix}${paddedSeq}/${fyStr}${suffix}`;
+  return `${effectivePrefix}${paddedSeq}/${fyStr}${suffix}`;
 }
 
 /**
