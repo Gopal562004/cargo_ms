@@ -183,8 +183,8 @@ export async function updateDocument(id, userId, updateData) {
     throw new AppError('Document not found', 404);
   }
 
-  // Only allow editing DRAFT and VALIDATED documents for non-tax-invoices
-  if (existing.documentType !== 'TAX_INVOICE' && !['DRAFT', 'VALIDATED'].includes(existing.status)) {
+  // Only allow editing non-cancelled documents
+  if (existing.documentType !== 'TAX_INVOICE' && existing.status === 'CANCELLED') {
     throw new AppError(`Cannot edit document in ${existing.status} status`, 400);
   }
 

@@ -357,6 +357,23 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
     });
   }, []);
 
+  // Ensure new Tax Invoices always compute next sequence from actual TAX_INVOICE records
+  useEffect(() => {
+    if (!documentId && !initialData?.invoiceNumber) {
+      import('../../services/api').then(({ default: api }) => {
+        api.get('/documents?documentType=TAX_INVOICE&limit=100')
+          .then((res) => {
+            const taxDocs = res?.data?.data?.documents || res?.data?.documents || [];
+            if (Array.isArray(taxDocs) && taxDocs.length > 0) {
+              const nextNo = getNextInvoiceNumber(taxDocs);
+              setFormData((prev) => ({ ...prev, invoiceNumber: nextNo }));
+            }
+          })
+          .catch(() => {});
+      });
+    }
+  }, [documentId, initialData?.invoiceNumber]);
+
   // Recalculate item tax rates based on taxType (INTRA_STATE vs INTER_STATE)
   const applyTaxTypeToItems = (taxType, currentItems) => {
     return currentItems.map((item) => {

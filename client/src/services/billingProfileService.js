@@ -254,7 +254,7 @@ export async function syncOnlineTemplates() {
   const key = getUserScopedKey(STORAGE_KEY_BASE);
   try {
     const res = await api.get('/templates?documentType=TAX_INVOICE');
-    const dbTemplates = res?.data?.templates || [];
+    const dbTemplates = res?.data?.data?.templates || res?.data?.templates || [];
     if (Array.isArray(dbTemplates) && dbTemplates.length > 0) {
       const formatted = dbTemplates.map((t) => ({
         id: t.id,
@@ -293,9 +293,12 @@ export function getSavedBillingProfiles() {
       return DEFAULT_BILLING_PROFILES;
     }
     const profiles = JSON.parse(raw);
-    if (!Array.isArray(profiles) || profiles.length === 0) {
+    if (!Array.isArray(profiles)) {
       localStorage.setItem(key, JSON.stringify(DEFAULT_BILLING_PROFILES));
       return DEFAULT_BILLING_PROFILES;
+    }
+    if (profiles.length === 0) {
+      return [];
     }
 
     // If legacy sensitive templates are present in the cached array
@@ -845,9 +848,12 @@ export function getSavedParties() {
       return DEFAULT_PARTIES;
     }
     const parties = JSON.parse(raw);
-    if (!Array.isArray(parties) || parties.length === 0) {
+    if (!Array.isArray(parties)) {
       localStorage.setItem(key, JSON.stringify(DEFAULT_PARTIES));
       return DEFAULT_PARTIES;
+    }
+    if (parties.length === 0) {
+      return [];
     }
 
     if (hasLegacySensitiveData(raw)) {
