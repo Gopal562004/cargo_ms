@@ -358,19 +358,39 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
     });
   }, []);
 
-  // Ensure new Tax Invoices always compute next sequence from actual TAX_INVOICE records
+  // Ensure new Tax Invoices always compute next sequence from ALL TAX_INVOICE records on the server
   useEffect(() => {
     if (!documentId && !initialData?.invoiceNumber) {
       import('../../services/api').then(({ default: api }) => {
-        api.get('/documents?documentType=TAX_INVOICE&limit=100')
-          .then((res) => {
-            const taxDocs = res?.data?.data?.documents || res?.data?.documents || [];
-            if (Array.isArray(taxDocs) && taxDocs.length > 0) {
-              const nextNo = getNextInvoiceNumber(taxDocs);
-              setFormData((prev) => ({ ...prev, invoiceNumber: nextNo }));
-            }
-          })
-          .catch(() => {});
+        import('../../store/financialYearStore').then(({ useFinancialYearStore }) => {
+          const activeProfile = useFinancialYearStore.getState().getActiveFYProfile();
+          const params = new URLSearchParams();
+          if (activeProfile?.code) params.set('fy', activeProfile.code);
+          if (activeProfile?.prefix) params.set('prefix', activeProfile.prefix);
+          if (activeProfile?.paddingDigits) params.set('padding', String(activeProfile.paddingDigits));
+          if (activeProfile?.startSequence) params.set('startSequence', String(activeProfile.startSequence));
+          if (activeProfile?.suffix) params.set('suffix', activeProfile.suffix);
+
+          api.get(`/documents/next-invoice-number?${params.toString()}`)
+            .then((res) => {
+              const nextNo = res?.data?.data?.nextInvoiceNumber;
+              if (nextNo) {
+                setFormData((prev) => ({ ...prev, invoiceNumber: nextNo }));
+              }
+            })
+            .catch(() => {
+              // Fallback if offline/older server
+              api.get('/documents?documentType=TAX_INVOICE&limit=500')
+                .then((res) => {
+                  const taxDocs = res?.data?.data?.documents || res?.data?.documents || [];
+                  if (Array.isArray(taxDocs) && taxDocs.length > 0) {
+                    const nextNo = getNextInvoiceNumber(taxDocs);
+                    setFormData((prev) => ({ ...prev, invoiceNumber: nextNo }));
+                  }
+                })
+                .catch(() => {});
+            });
+        });
       });
     }
   }, [documentId, initialData?.invoiceNumber]);
@@ -454,8 +474,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
       consigneeAddress: cons.consigneeAddress || buyer.buyerAddress || prev.consigneeAddress,
       consigneeState: cons.consigneeState || buyer.buyerState || prev.consigneeState,
       consigneeGstin: cons.consigneeGstin || buyer.buyerGstin || prev.consigneeGstin,
-      invoiceNumber: profile.invoiceNumber || prev.invoiceNumber,
-      invoiceDate: profile.invoiceDate || prev.invoiceDate,
+      // Never overwrite current invoiceNumber or invoiceDate when applying a template
       placeOfSupply: profile.placeOfSupply || prev.placeOfSupply,
       taxType,
       reverseCharge: profile.reverseCharge || prev.reverseCharge,
@@ -521,8 +540,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
         consigneeState: formData.consigneeState || formData.buyerState,
         consigneeGstin: formData.consigneeGstin || formData.buyerGstin,
       },
-      invoiceNumber: formData.invoiceNumber,
-      invoiceDate: formData.invoiceDate,
+      // Do not save invoiceNumber or invoiceDate into reusable templates
       placeOfSupply: formData.placeOfSupply,
       taxType: formData.taxType,
       reverseCharge: formData.reverseCharge,

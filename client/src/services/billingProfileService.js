@@ -18,8 +18,31 @@ function getUserScopedKey(baseKey) {
 }
 
 const STORAGE_KEY_BASE = 'cargohub_billing_profiles';
+const DELETED_TEMPLATES_KEY_BASE = 'cargohub_deleted_billing_profiles';
 const PARTIES_STORAGE_KEY_BASE = 'cargohub_unified_parties_directory';
 const ITEM_PRESETS_STORAGE_KEY_BASE = 'cargo_billing_item_presets_directory';
+
+function getDeletedTemplateIds() {
+  try {
+    const raw = localStorage.getItem(getUserScopedKey(DELETED_TEMPLATES_KEY_BASE));
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function setDeletedTemplateIds(idSet) {
+  try {
+    localStorage.setItem(getUserScopedKey(DELETED_TEMPLATES_KEY_BASE), JSON.stringify(Array.from(idSet)));
+  } catch {}
+}
+
+function stripInvoiceIdentity(profile) {
+  if (!profile || typeof profile !== 'object') return profile;
+  const { invoiceNumber, invoiceDate, ...rest } = profile;
+  return rest;
+}
 
 // Built-in starter profiles & templates (matching Excel & PDF reference files)
 export const DEFAULT_BILLING_PROFILES = [
@@ -248,24 +271,51 @@ export const DEFAULT_BILLING_PROFILES = [
 ];
 
 /**
- * Sync templates from Neon PostgreSQL DB online
+ * Sync templates from DB while safely merging local-only/unsynced templates
+ * and honoring pending deletions so deleted templates never reappear.
  */
 export async function syncOnlineTemplates() {
   const key = getUserScopedKey(STORAGE_KEY_BASE);
   try {
+    const deletedIds = getDeletedTemplateIds();
+
+    // Retry deleting any templates that failed to delete while offline
+    for (const delId of Array.from(deletedIds)) {
+      try {
+        await api.delete(`/templates/${delId}`);
+        deletedIds.delete(delId);
+      } catch (err) {
+        if (err?.response?.status === 404) {
+          deletedIds.delete(delId);
+        }
+      }
+    }
+    setDeletedTemplateIds(deletedIds);
+
     const res = await api.get('/templates?documentType=TAX_INVOICE');
     const dbTemplates = res?.data?.data?.templates || res?.data?.templates;
     if (Array.isArray(dbTemplates)) {
-      const formatted = dbTemplates.map((t) => ({
-        ...(t.data || {}),
-        id: t.id,
-        name: t.name,
-        description: t.description || '',
-        category: t.data?.category || 'Full Invoice Template',
-        isDefault: t.isDefault,
-      }));
-      localStorage.setItem(key, JSON.stringify(formatted));
-      return formatted;
+      const serverFormatted = dbTemplates
+        .filter((t) => !deletedIds.has(t.id))
+        .map((t) => ({
+          ...stripInvoiceIdentity(t.data || {}),
+          id: t.id,
+          name: t.name,
+          description: t.description || '',
+          category: t.data?.category || 'Full Invoice Template',
+          isDefault: t.isDefault,
+        }));
+
+      const serverIds = new Set(serverFormatted.map((t) => t.id));
+      const localExisting = getSavedBillingProfiles();
+      // Preserve unsynced local-only templates (unless explicitly deleted)
+      const localOnly = localExisting.filter(
+        (p) => p?.id && !serverIds.has(p.id) && !deletedIds.has(p.id)
+      );
+
+      const merged = [...serverFormatted, ...localOnly];
+      localStorage.setItem(key, JSON.stringify(merged));
+      return merged;
     }
   } catch (err) {
     console.warn('Could not sync online templates, using local cache:', err);
@@ -305,17 +355,26 @@ export function getSavedBillingProfiles() {
 }
 
 /**
- * Save a new or updated billing profile / template
+ * Save a new or updated billing profile / template.
+ * Always strips invoiceNumber/invoiceDate so templates stay reusable.
  */
 export async function saveBillingProfile(profile) {
   const key = getUserScopedKey(STORAGE_KEY_BASE);
   const all = getSavedBillingProfiles();
   const id = profile.id || `custom_${Date.now()}`;
+  const cleanProfile = stripInvoiceIdentity(profile);
   const newProfile = {
-    ...profile,
+    ...cleanProfile,
     id,
     updatedAt: new Date().toISOString(),
   };
+
+  // Clear from deleted tombstone if re-saving the same ID
+  const deletedIds = getDeletedTemplateIds();
+  if (deletedIds.has(id)) {
+    deletedIds.delete(id);
+    setDeletedTemplateIds(deletedIds);
+  }
 
   const existingIndex = all.findIndex((p) => p.id === id);
   let updated;
@@ -327,7 +386,7 @@ export async function saveBillingProfile(profile) {
 
   localStorage.setItem(key, JSON.stringify(updated));
 
-  // Sync to Neon PostgreSQL online and keep server ID in sync
+  // Sync to DB and keep server ID in sync
   try {
     const res = await api.post('/templates', {
       id: newProfile.id,
@@ -344,14 +403,14 @@ export async function saveBillingProfile(profile) {
       localStorage.setItem(key, JSON.stringify(reupdated));
     }
   } catch (err) {
-    console.warn('Online template save error:', err);
+    console.warn('Online template save error (kept locally for sync):', err);
   }
 
   return newProfile;
 }
 
 /**
- * Delete any billing profile / template
+ * Delete any billing profile / template safely with tombstone tracking.
  */
 export async function deleteBillingProfile(profileId) {
   const key = getUserScopedKey(STORAGE_KEY_BASE);
@@ -359,11 +418,22 @@ export async function deleteBillingProfile(profileId) {
   const filtered = all.filter((p) => p.id !== profileId);
   localStorage.setItem(key, JSON.stringify(filtered));
 
-  // Delete from Neon PostgreSQL online
+  // Track deletion so offline deletes never resurrect on next sync
+  const deletedIds = getDeletedTemplateIds();
+  deletedIds.add(profileId);
+  setDeletedTemplateIds(deletedIds);
+
   try {
     await api.delete(`/templates/${profileId}`);
+    deletedIds.delete(profileId);
+    setDeletedTemplateIds(deletedIds);
   } catch (err) {
-    console.warn('Online template delete error:', err);
+    if (err?.response?.status === 404) {
+      deletedIds.delete(profileId);
+      setDeletedTemplateIds(deletedIds);
+    } else {
+      console.warn('Online template delete deferred until reconnect:', err);
+    }
   }
 
   return true;
@@ -471,10 +541,9 @@ export function getNextInvoiceNumber(existingDocuments = []) {
         doc.data?.invoiceKind === 'PURCHASE' ||
         doc.data?.isPurchase === true ||
         (doc.title || '').toLowerCase().includes('purchase');
-      const isCancelled = doc.status === 'CANCELLED' || doc.data?.isDeleted === true;
 
-      // Only count active SALES invoices
-      if (!isPurchase && !isCancelled && (doc.documentType === 'TAX_INVOICE' || doc.data?.invoiceNumber)) {
+      // Include ALL sales invoices (even cancelled) so issued GST numbers are never reused
+      if (!isPurchase && (doc.documentType === 'TAX_INVOICE' || doc.data?.invoiceNumber)) {
         const invNo = doc.documentNumber || doc.data?.invoiceNumber || '';
         const match = invNo.match(pattern);
         if (match) {
@@ -488,7 +557,7 @@ export function getNextInvoiceNumber(existingDocuments = []) {
   }
 
   // If no documents matched the configured prefix (e.g. default 'INV/'),
-  // auto-detect the prefix from existing active sales invoices (e.g. 'DGR/025/2026-27')
+  // auto-detect the prefix from existing sales invoices (e.g. 'DGR/025/2026-27')
   let effectivePrefix = prefix;
   if (maxSeq === baseStartSeq - 1 && Array.isArray(existingDocuments)) {
     const anyPrefixPattern = new RegExp(`^([A-Z0-9-]+\\/)(\\d+).*?(${escapedFy}|${fyShort})`, 'i');
@@ -497,8 +566,7 @@ export function getNextInvoiceNumber(existingDocuments = []) {
         doc.data?.invoiceKind === 'PURCHASE' ||
         doc.data?.isPurchase === true ||
         (doc.title || '').toLowerCase().includes('purchase');
-      const isCancelled = doc.status === 'CANCELLED' || doc.data?.isDeleted === true;
-      if (!isPurchase && !isCancelled && (doc.documentType === 'TAX_INVOICE' || doc.data?.invoiceNumber)) {
+      if (!isPurchase && (doc.documentType === 'TAX_INVOICE' || doc.data?.invoiceNumber)) {
         const invNo = doc.documentNumber || doc.data?.invoiceNumber || '';
         const match = invNo.match(anyPrefixPattern);
         if (match) {

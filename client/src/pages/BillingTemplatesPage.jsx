@@ -545,8 +545,15 @@ export default function BillingTemplatesPage() {
           ...p.consignee,
           companyLogo: p.companyLogo,
           items: p.items,
-          invoiceNumber: p.invoiceNumber || 'INV/001/26-27',
-          invoiceDate: p.invoiceDate || '27-06-2026',
+          transport: p.transport,
+          airwayBillNo: p.airwayBillNo,
+          poNumberAndDate: p.poNumberAndDate,
+          noOfPackages: p.noOfPackages,
+          grossWeight: p.grossWeight,
+          contactNumber: p.contactNumber,
+          termsAndConditions: p.termsAndConditions,
+          // Never force an old/hardcoded invoiceNumber or invoiceDate from template
+          invoiceDate: new Date().toLocaleDateString('en-GB'),
         },
       },
     });

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
   Bookmark,
@@ -33,6 +34,7 @@ import useBodyScrollLock from '../../hooks/useBodyScrollLock';
 
 export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectTemplate }) {
   useBodyScrollLock(Boolean(isOpen));
+  const navigate = useNavigate();
 
   const [profiles, setProfiles] = useState([]);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
@@ -364,14 +366,16 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
           <div className="flex items-center gap-2">
             {!isCreating && (
               <>
-                <a
-                  href="/billing/templates"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-2.5 py-1.5 rounded text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold transition-colors flex items-center gap-1"
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    navigate('/billing/templates');
+                  }}
+                  className="px-2.5 py-1.5 rounded text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold transition-colors flex items-center gap-1 cursor-pointer"
                 >
                   <span>Open Full Directory</span>
-                </a>
+                </button>
                 <Button size="sm" variant="primary" onClick={handleStartCreate} className="rounded text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">
                   <Plus size={13} className="mr-1 inline" /> New Template
                 </Button>

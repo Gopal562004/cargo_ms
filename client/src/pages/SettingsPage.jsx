@@ -1022,7 +1022,11 @@ export default function SettingsPage() {
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                {updaterStatus?.status === 'downloading' ? (
+                {updaterStatus?.status === 'installing' ? (
+                  <span className="text-emerald-400 font-semibold flex items-center gap-1">
+                    <RotateCw size={11} className="animate-spin" /> Stopping local services and restarting to apply update...
+                  </span>
+                ) : updaterStatus?.status === 'downloading' ? (
                   <span className="text-amber-400 font-medium">
                     Downloading update v{updaterStatus?.version || ''}: {updaterStatus?.percent || 0}%...
                   </span>
@@ -1075,6 +1079,26 @@ export default function SettingsPage() {
               >
                 <RotateCw size={13} />
                 Restart & Update Now
+              </Button>
+            ) : updaterStatus?.status === 'available' ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => window.electronAPI?.downloadAndRestart?.()}
+                className="text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <RotateCw size={13} />
+                Update & Restart
+              </Button>
+            ) : updaterStatus?.status === 'installing' ? (
+              <Button
+                variant="primary"
+                size="sm"
+                disabled
+                className="text-xs bg-emerald-700 text-white font-bold flex items-center gap-1.5 shadow-sm opacity-90"
+              >
+                <RotateCw size={13} className="animate-spin" />
+                Restarting...
               </Button>
             ) : (
               <Button

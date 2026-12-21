@@ -1,5 +1,5 @@
 const { app } = require('electron');
-const { fork } = require('child_process');
+const { fork, execFileSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const net = require('net');
@@ -93,6 +93,42 @@ async function startEmbeddedServer() {
       console.log(`[ServerBridge] ✅ Database initialized successfully (${fs.statSync(dbPath).size} bytes)`);
     } catch (err) {
       console.warn('[ServerBridge] Failed to copy template database:', err.message);
+    }
+  } else if (!isDbEmptyOrInvalid) {
+    // Existing user DB detected — create automatic pre-upgrade backup when app version changes
+    try {
+      const currentVersion = app.getVersion ? app.getVersion() : 'unknown';
+      const versionMarkerPath = path.join(dataDir, '.last_app_version');
+      let lastVersion = '';
+      if (fs.existsSync(versionMarkerPath)) {
+        lastVersion = fs.readFileSync(versionMarkerPath, 'utf8').trim();
+      }
+      if (lastVersion !== currentVersion) {
+        const backupsDir = path.join(dataDir, 'backups');
+        if (!fs.existsSync(backupsDir)) {
+          fs.mkdirSync(backupsDir, { recursive: true });
+        }
+        const safeVer = (lastVersion || 'pre-upgrade').replace(/[^a-zA-Z0-9._-]/g, '_');
+        const ts = new Date().toISOString().replace(/[:.]/g, '-');
+        const backupPath = path.join(backupsDir, `cargo_data_backup_v${safeVer}_${ts}.db`);
+        fs.copyFileSync(dbPath, backupPath);
+        console.log(`[ServerBridge] 🛡️ Pre-upgrade DB backup saved: ${backupPath}`);
+
+        // Keep only the 10 most recent backups to avoid filling disk
+        const existingBackups = fs
+          .readdirSync(backupsDir)
+          .filter((f) => f.startsWith('cargo_data_backup_') && f.endsWith('.db'))
+          .sort();
+        while (existingBackups.length > 10) {
+          const oldest = existingBackups.shift();
+          try {
+            fs.unlinkSync(path.join(backupsDir, oldest));
+          } catch {}
+        }
+      }
+      fs.writeFileSync(versionMarkerPath, currentVersion, 'utf8');
+    } catch (backupErr) {
+      console.warn('[ServerBridge] Pre-upgrade backup warning:', backupErr.message);
     }
   } else if (!templateDb) {
     console.warn('[ServerBridge] ⚠️ Template desktop.db not found in candidate paths');
@@ -212,15 +248,63 @@ async function startEmbeddedServer() {
 }
 
 /**
- * Gracefully stop the embedded server.
+ * Gracefully stop the embedded server and WAIT until its process exits
+ * so SQLite & file locks are fully released before updates/restarts.
  */
 async function stopEmbeddedServer() {
-  if (serverProcess) {
-    console.log('[ServerBridge] Stopping embedded server...');
-    serverProcess.kill('SIGTERM');
-    serverProcess = null;
+  if (!serverProcess) {
     serverPort = null;
+    return;
   }
+
+  const proc = serverProcess;
+  const pid = proc.pid;
+  serverProcess = null;
+  serverPort = null;
+
+  if (proc.killed || proc.exitCode !== null) {
+    return;
+  }
+
+  console.log(`[ServerBridge] Stopping embedded server (PID ${pid})...`);
+
+  await new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timeout);
+        resolve();
+      }
+    };
+
+    const timeout = setTimeout(() => {
+      console.warn(`[ServerBridge] Embedded server (PID ${pid}) did not exit in time; force terminating...`);
+      try {
+        if (process.platform === 'win32' && pid) {
+          execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
+        } else {
+          proc.kill('SIGKILL');
+        }
+      } catch {}
+      finish();
+    }, 3000);
+
+    proc.once('exit', () => {
+      console.log(`[ServerBridge] ✅ Embedded server (PID ${pid}) exited cleanly`);
+      finish();
+    });
+
+    try {
+      // Ask child server to run graceful Prisma disconnect first
+      if (proc.connected) {
+        proc.send({ type: 'SHUTDOWN' });
+      }
+      proc.kill('SIGTERM');
+    } catch {
+      finish();
+    }
+  });
 }
 
 /**

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getDocumentTypes,
+  getNextInvoiceNumber,
   createDocument,
   getAllDocuments,
   getDocumentById,
@@ -31,6 +32,9 @@ router.post('/parse-invoice', requireActiveSubscription, parseInvoiceDocument);
 
 // Document types metadata (read-only allowed)
 router.get('/types', getDocumentTypes);
+
+// Next sequential TAX_INVOICE number (scans all DB records safely)
+router.get('/next-invoice-number', getNextInvoiceNumber);
 
 // CRUD
 router.post('/', requireActiveSubscription, validate(createDocumentSchema), createDocument);
