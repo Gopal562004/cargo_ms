@@ -13,15 +13,15 @@ interface ThemeState {
 }
 
 export const useThemeStore = create<ThemeState>((set, get) => ({
-  mode: 'dark',
-  colors: DARK_COLORS,
+  mode: 'light',
+  colors: LIGHT_COLORS,
   hydrated: false,
 
   loadTheme: async () => {
     try {
       const saved = await AsyncStorage.getItem(STORAGE_KEYS.THEME);
-      const mode: ThemeMode = saved === 'light' ? 'light' : 'dark';
-      set({ mode, colors: mode === 'light' ? LIGHT_COLORS : DARK_COLORS, hydrated: true });
+      const mode: ThemeMode = saved === 'dark' ? 'dark' : 'light';
+      set({ mode, colors: mode === 'dark' ? DARK_COLORS : LIGHT_COLORS, hydrated: true });
     } catch {
       set({ hydrated: true });
     }
@@ -33,7 +33,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   },
 
   setTheme: async (mode: ThemeMode) => {
-    set({ mode, colors: mode === 'light' ? LIGHT_COLORS : DARK_COLORS });
+    set({ mode, colors: mode === 'dark' ? DARK_COLORS : LIGHT_COLORS });
     try {
       await AsyncStorage.setItem(STORAGE_KEYS.THEME, mode);
     } catch {}

@@ -13,7 +13,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useThemeStore } from '../../store/themeStore';
+import { useAuthStore } from '../../store/authStore';
 import { useSyncStore } from '../../store/syncStore';
+import { hasServiceAccess, isDocumentTypeAllowed } from '../../constants/permissions';
 import { getAllDocuments } from '../../services/documentService';
 import { DocumentCategory, DocumentRecord } from '../../types';
 import {
@@ -26,9 +28,12 @@ import {
   Badge,
   Card,
   EmptyState,
+  PaginationBar,
   StatusPill,
   SyncStatusBanner,
 } from '../../components/ui';
+import { RADII } from '../../theme/colors';
+import { FONTS } from '../../theme/typography';
 
 const CATEGORY_TABS: Array<{ id: 'ALL' | DocumentCategory; label: string }> = [
   { id: 'ALL', label: 'All' },
@@ -40,7 +45,18 @@ const CATEGORY_TABS: Array<{ id: 'ALL' | DocumentCategory; label: string }> = [
 
 export function DocumentsScreen({ navigation, route }: any) {
   const { colors } = useThemeStore();
+  const { user } = useAuthStore();
   const { syncAllPortals } = useSyncStore();
+
+  const visibleTabs = CATEGORY_TABS.filter((t) => {
+    if (t.id === 'ALL') return true;
+    if (t.id === 'AIR_FREIGHT') return hasServiceAccess(user, 'AIR_FREIGHT');
+    if (t.id === 'EDI') return hasServiceAccess(user, 'EDI_CARGO');
+    if (t.id === 'SEA_FREIGHT') return hasServiceAccess(user, 'SEA_FREIGHT');
+    if (t.id === 'OTHER')
+      return hasServiceAccess(user, ['SALES_BILLING', 'PURCHASE_BILLS', 'AIR_FREIGHT', 'SEA_FREIGHT']);
+    return true;
+  });
 
   const [category, setCategory] = useState<'ALL' | DocumentCategory>(
     route?.params?.initialCategory || 'ALL'
@@ -49,6 +65,12 @@ export function DocumentsScreen({ navigation, route }: any) {
   const [docs, setDocs] = useState<DocumentRecord[]>([]);
   const [fromCache, setFromCache] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
+
+  useEffect(() => {
+    setPage(1);
+  }, [category, search]);
 
   useEffect(() => {
     if (route?.params?.initialCategory) {
@@ -62,10 +84,12 @@ export function DocumentsScreen({ navigation, route }: any) {
         category: category === 'ALL' ? undefined : category,
         search: search.trim() || undefined,
       });
-      setDocs(res.documents);
+      // Strictly show only documents the logged-in user has service access to
+      const allowedDocs = res.documents.filter((d) => isDocumentTypeAllowed(user, d.documentType));
+      setDocs(allowedDocs);
       setFromCache(res.fromCache);
     } catch {}
-  }, [category, search]);
+  }, [category, search, user]);
 
   useFocusEffect(
     useCallback(() => {
@@ -93,8 +117,8 @@ export function DocumentsScreen({ navigation, route }: any) {
           onPress={() => navigation.navigate('NewDocument')}
           style={[styles.fabTop, { backgroundColor: colors.primary }]}
         >
-          <Ionicons name="add" size={20} color="#fff" />
-          <Text style={styles.fabTopText}>New</Text>
+          <Ionicons name="add" size={18} color={colors.primaryFg} />
+          <Text style={[styles.fabTopText, { color: colors.primaryFg }]}>New</Text>
         </TouchableOpacity>
       </View>
 
@@ -126,7 +150,7 @@ export function DocumentsScreen({ navigation, route }: any) {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.tabs}
         >
-          {CATEGORY_TABS.map((t) => {
+          {visibleTabs.map((t) => {
             const active = category === t.id;
             return (
               <TouchableOpacity
@@ -143,7 +167,7 @@ export function DocumentsScreen({ navigation, route }: any) {
                 <Text
                   style={[
                     styles.tabText,
-                    { color: active ? '#fff' : colors.textSecondary },
+                    { color: active ? colors.primaryFg : colors.textSecondary },
                   ]}
                 >
                   {t.label}
@@ -155,9 +179,17 @@ export function DocumentsScreen({ navigation, route }: any) {
       </View>
 
       <FlatList
-        data={docs}
+        data={docs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
+        ListFooterComponent={
+          <PaginationBar
+            page={page}
+            totalItems={docs.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+          />
+        }
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
@@ -245,42 +277,42 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 12,
   },
-  title: { fontSize: 22, fontWeight: '800' },
-  sub: { fontSize: 12, marginTop: 2 },
+  title: { fontFamily: FONTS.extrabold, fontSize: 21, letterSpacing: -0.4 },
+  sub: { fontFamily: FONTS.regular, fontSize: 12, marginTop: 1 },
   fabTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: RADII.sm,
   },
-  fabTopText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  fabTopText: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    borderRadius: RADII.sm,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
   },
-  searchInput: { flex: 1, fontSize: 14, padding: 0 },
-  tabs: { gap: 8, paddingVertical: 12 },
+  searchInput: { flex: 1, fontSize: 13.5, padding: 0 },
+  tabs: { gap: 6, paddingVertical: 10 },
   tabChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADII.sm,
     borderWidth: 1,
   },
-  tabText: { fontSize: 12, fontWeight: '700' },
+  tabText: { fontSize: 11.5, fontWeight: '700' },
   list: { paddingHorizontal: 16, paddingBottom: 32 },
-  docCard: { marginBottom: 10, padding: 12 },
+  docCard: { marginBottom: 8, padding: 11 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  docIcon: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  docIcon: { width: 34, height: 34, borderRadius: RADII.sm, alignItems: 'center', justifyContent: 'center' },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  docNum: { fontSize: 14, fontWeight: '700', flexShrink: 1 },
-  docType: { fontSize: 11, marginTop: 2 },
+  docNum: { fontFamily: FONTS.bold, fontSize: 13.5, flexShrink: 1 },
+  docType: { fontFamily: FONTS.regular, fontSize: 11, marginTop: 2 },
   rowBottom: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -289,6 +321,6 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     borderTopWidth: 1,
   },
-  metaSmall: { fontSize: 11, fontWeight: '500' },
-  amount: { fontSize: 13, fontWeight: '800' },
+  metaSmall: { fontFamily: FONTS.medium, fontSize: 11 },
+  amount: { fontFamily: FONTS.bold, fontSize: 13, fontVariant: ['tabular-nums'] },
 });

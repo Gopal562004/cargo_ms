@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -15,6 +16,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../store/themeStore';
 import { useSyncStore } from '../store/syncStore';
 import { getStatusColorKey } from '../constants/cargo';
+import { RADII } from '../theme/colors';
+import { FONTS } from '../theme/typography';
+
+export function ResponsiveContainer({
+  children,
+  style,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return <View style={[styles.responsiveWrap, style]}>{children}</View>;
+}
 
 export function Card({
   children,
@@ -38,7 +51,7 @@ export function Card({
     return (
       <Pressable
         onPress={onPress}
-        style={({ pressed }) => [baseStyle, pressed && { opacity: 0.85 }]}
+        style={({ pressed }) => [baseStyle, pressed && { backgroundColor: colors.cardElevated }]}
       >
         {children}
       </Pressable>
@@ -68,27 +81,28 @@ export function Button({
 }) {
   const { colors } = useThemeStore();
   let bg = colors.primary;
-  let fg = '#ffffff';
+  let fg = colors.primaryFg;
   let borderColor = 'transparent';
 
   if (variant === 'secondary') {
-    bg = colors.cardElevated;
+    bg = colors.card;
     fg = colors.text;
     borderColor = colors.borderStrong;
   } else if (variant === 'danger') {
-    bg = colors.danger;
-    fg = '#ffffff';
+    bg = 'transparent';
+    fg = colors.danger;
+    borderColor = colors.danger + '60';
   } else if (variant === 'success') {
     bg = colors.success;
     fg = '#ffffff';
   } else if (variant === 'ghost') {
     bg = 'transparent';
-    fg = colors.primaryText;
+    fg = colors.text;
   }
 
   return (
     <TouchableOpacity
-      activeOpacity={0.8}
+      activeOpacity={0.72}
       onPress={onPress}
       disabled={disabled || loading}
       style={[
@@ -97,8 +111,8 @@ export function Button({
         {
           backgroundColor: bg,
           borderColor,
-          borderWidth: variant === 'secondary' ? 1 : 0,
-          opacity: disabled || loading ? 0.55 : 1,
+          borderWidth: variant === 'secondary' || variant === 'danger' ? 1 : 0,
+          opacity: disabled || loading ? 0.5 : 1,
         },
         style,
       ]}
@@ -107,7 +121,7 @@ export function Button({
         <ActivityIndicator size="small" color={fg} />
       ) : (
         <>
-          {icon ? <Ionicons name={icon} size={compact ? 15 : 17} color={fg} /> : null}
+          {icon ? <Ionicons name={icon} size={compact ? 14 : 15} color={fg} /> : null}
           <Text style={[styles.buttonText, compact && styles.buttonTextCompact, { color: fg }]}>
             {title}
           </Text>
@@ -166,7 +180,7 @@ export type BadgeTone = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 
 
 export function Badge({
   label,
-  tone = 'primary',
+  tone = 'muted',
 }: {
   label: string;
   tone?: BadgeTone;
@@ -179,11 +193,12 @@ export function Badge({
     danger: { bg: colors.dangerSoft, fg: colors.danger },
     info: { bg: colors.infoSoft, fg: colors.info },
     purple: { bg: colors.purpleSoft, fg: colors.purple },
-    muted: { bg: colors.cardElevated, fg: colors.textMuted },
+    muted: { bg: colors.bgSecondary, fg: colors.textMuted },
   };
   const palette = map[tone];
   return (
-    <View style={[styles.badge, { backgroundColor: palette.bg }]}>
+    <View style={[styles.badge, { borderColor: palette.fg + '33', backgroundColor: palette.bg }]}>
+      <View style={[styles.badgeDot, { backgroundColor: palette.fg }]} />
       <Text style={[styles.badgeText, { color: palette.fg }]}>{label}</Text>
     </View>
   );
@@ -198,37 +213,22 @@ export function StatCard({
   label,
   value,
   subValue,
-  icon,
-  tone = 'primary',
   onPress,
 }: {
   label: string;
   value: string | number;
   subValue?: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon?: keyof typeof Ionicons.glyphMap;
   tone?: 'primary' | 'success' | 'warning' | 'info' | 'purple' | 'danger';
   onPress?: () => void;
 }) {
   const { colors } = useThemeStore();
-  const toneMap = {
-    primary: { bg: colors.primarySoft, fg: colors.primaryText },
-    success: { bg: colors.successSoft, fg: colors.success },
-    warning: { bg: colors.warningSoft, fg: colors.warning },
-    info: { bg: colors.infoSoft, fg: colors.info },
-    purple: { bg: colors.purpleSoft, fg: colors.purple },
-    danger: { bg: colors.dangerSoft, fg: colors.danger },
-  }[tone];
 
   return (
     <Card onPress={onPress} style={styles.statCard}>
-      <View style={styles.statTop}>
-        <Text style={[styles.statLabel, { color: colors.textMuted }]} numberOfLines={1}>
-          {label}
-        </Text>
-        <View style={[styles.statIcon, { backgroundColor: toneMap.bg }]}>
-          <Ionicons name={icon} size={16} color={toneMap.fg} />
-        </View>
-      </View>
+      <Text style={[styles.statLabel, { color: colors.textMuted }]} numberOfLines={1}>
+        {label}
+      </Text>
       <Text style={[styles.statValue, { color: colors.text }]} numberOfLines={1}>
         {value}
       </Text>
@@ -252,11 +252,11 @@ export function SectionHeader({
 }) {
   const { colors } = useThemeStore();
   return (
-    <View style={styles.sectionHeader}>
-      <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
+    <View style={[styles.sectionHeader, { borderBottomColor: colors.border }]}>
+      <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>{title}</Text>
       {actionLabel && onAction ? (
-        <TouchableOpacity onPress={onAction}>
-          <Text style={[styles.sectionAction, { color: colors.primaryText }]}>{actionLabel}</Text>
+        <TouchableOpacity onPress={onAction} activeOpacity={0.65}>
+          <Text style={[styles.sectionAction, { color: colors.text }]}>{actionLabel} →</Text>
         </TouchableOpacity>
       ) : null}
     </View>
@@ -279,9 +279,7 @@ export function EmptyState({
   const { colors } = useThemeStore();
   return (
     <View style={styles.emptyWrap}>
-      <View style={[styles.emptyIcon, { backgroundColor: colors.cardElevated }]}>
-        <Ionicons name={icon} size={28} color={colors.textMuted} />
-      </View>
+      <Ionicons name={icon} size={26} color={colors.textMuted} />
       <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>
       {description ? (
         <Text style={[styles.emptyDesc, { color: colors.textMuted }]}>{description}</Text>
@@ -295,7 +293,7 @@ export function EmptyState({
 
 export function SyncStatusBanner({ onPress }: { onPress?: () => void }) {
   const { colors } = useThemeStore();
-  const { isOnline, isSyncing, pendingCount, syncAllPortals } = useSyncStore();
+  const { isOnline, isSyncing, pendingCount, latencyMs, syncAllPortals } = useSyncStore();
 
   const handlePress = () => {
     if (onPress) onPress();
@@ -303,39 +301,204 @@ export function SyncStatusBanner({ onPress }: { onPress?: () => void }) {
   };
 
   let dotColor = colors.success;
-  let text = 'All Portals Synced';
-  let bg = colors.successSoft;
+  let text = latencyMs ? `Synced · ${latencyMs} ms` : 'All portals synced';
 
   if (isSyncing) {
-    dotColor = colors.primary;
-    text = 'Syncing with portals...';
-    bg = colors.primarySoft;
+    dotColor = colors.text;
+    text = 'Syncing portals…';
   } else if (!isOnline) {
     dotColor = colors.warning;
-    text = pendingCount > 0 ? `Offline • ${pendingCount} queued` : 'Offline Mode (Cached)';
-    bg = colors.warningSoft;
+    text = pendingCount > 0 ? `Offline · ${pendingCount} queued` : 'Offline · cached data';
   } else if (pendingCount > 0) {
     dotColor = colors.info;
-    text = `${pendingCount} change(s) ready to sync`;
-    bg = colors.infoSoft;
+    text = `${pendingCount} pending change(s)`;
   }
 
   return (
     <TouchableOpacity
-      activeOpacity={0.8}
+      activeOpacity={0.7}
       onPress={handlePress}
-      style={[styles.syncBanner, { backgroundColor: bg }]}
+      style={[
+        styles.syncBanner,
+        { backgroundColor: colors.card, borderColor: colors.border },
+      ]}
     >
       <View style={styles.syncLeft}>
         {isSyncing ? (
-          <ActivityIndicator size="small" color={dotColor} />
+          <ActivityIndicator size="small" color={colors.text} />
         ) : (
           <View style={[styles.syncDot, { backgroundColor: dotColor }]} />
         )}
-        <Text style={[styles.syncText, { color: dotColor }]}>{text}</Text>
+        <Text style={[styles.syncText, { color: colors.textSecondary }]} numberOfLines={1}>
+          {text}
+        </Text>
       </View>
-      <Ionicons name="sync" size={14} color={dotColor} />
+      <View style={styles.syncRight}>
+        <Text style={[styles.syncAction, { color: colors.textMuted }]}>Sync</Text>
+        <Ionicons name="refresh" size={12} color={colors.textMuted} />
+      </View>
     </TouchableOpacity>
+  );
+}
+
+export function HeroBanner({
+  eyebrow,
+  title,
+  subtitle,
+  actionLabel,
+  onAction,
+}: {
+  eyebrow?: string;
+  title: string;
+  subtitle: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  icon?: keyof typeof Ionicons.glyphMap;
+}) {
+  const { colors } = useThemeStore();
+  return (
+    <View
+      style={[
+        styles.heroBanner,
+        {
+          backgroundColor: colors.bannerBg,
+          borderColor: colors.bannerBorder,
+        },
+      ]}
+    >
+      <View style={{ flex: 1 }}>
+        {eyebrow ? <Text style={styles.heroEyebrow}>{eyebrow}</Text> : null}
+        <Text style={styles.heroTitle}>{title}</Text>
+        <Text style={styles.heroSub}>{subtitle}</Text>
+      </View>
+      {actionLabel && onAction ? (
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={onAction}
+          style={styles.heroBtn}
+        >
+          <Text style={styles.heroBtnText}>{actionLabel}</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+}
+
+export function SubscriptionNoticeBanner({
+  user,
+  onPress,
+}: {
+  user: any;
+  onPress?: () => void;
+}) {
+  const { colors } = useThemeStore();
+  if (!user || user.role === 'ADMIN' || !user.subscriptionExpiresAt) return null;
+
+  const exp = new Date(user.subscriptionExpiresAt);
+  const diffDays = Math.ceil((exp.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+  if (diffDays > 14) return null;
+
+  const isExpired = diffDays < 0;
+  const fg = isExpired ? colors.danger : colors.warning;
+  const bg = isExpired ? colors.dangerSoft : colors.warningSoft;
+  const dateText = exp.toLocaleDateString('en-GB');
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.8}
+      onPress={onPress}
+      style={[
+        styles.syncBanner,
+        { backgroundColor: bg, borderColor: fg + '45', alignItems: 'flex-start' },
+      ]}
+    >
+      <Ionicons
+        name={isExpired ? 'lock-closed-outline' : 'warning-outline'}
+        size={15}
+        color={fg}
+        style={{ marginTop: 1 }}
+      />
+      <View style={{ flex: 1, marginLeft: 8 }}>
+        <Text style={[styles.syncText, { color: fg, fontFamily: FONTS.bold }]}>
+          {isExpired
+            ? `Your ${user.subscriptionPlan || 'STARTER'} subscription expired on ${dateText}.`
+            : `Your ${user.subscriptionPlan || 'STARTER'} subscription expires in ${diffDays} day(s) (on ${dateText}).`}
+        </Text>
+        {user.licenseKey ? (
+          <Text style={{ color: fg, fontSize: 10.5, fontFamily: FONTS.medium, marginTop: 2 }}>
+            License: {user.licenseKey}
+          </Text>
+        ) : null}
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+export function PaginationBar({
+  page,
+  totalItems,
+  pageSize,
+  onPageChange,
+}: {
+  page: number;
+  totalItems: number;
+  pageSize: number;
+  onPageChange: (nextPage: number) => void;
+}) {
+  const { colors } = useThemeStore();
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  if (totalItems <= pageSize) return null;
+
+  const start = (page - 1) * pageSize + 1;
+  const end = Math.min(totalItems, page * pageSize);
+
+  return (
+    <View
+      style={[
+        styles.pageBar,
+        { backgroundColor: colors.card, borderColor: colors.border },
+      ]}
+    >
+      <Text style={[styles.pageMeta, { color: colors.textMuted }]}>
+        Showing <Text style={{ color: colors.text, fontFamily: FONTS.bold }}>{start}–{end}</Text> of{' '}
+        {totalItems}
+      </Text>
+      <View style={styles.pageControls}>
+        <TouchableOpacity
+          disabled={page <= 1}
+          onPress={() => onPageChange(page - 1)}
+          style={[
+            styles.pageBtn,
+            {
+              borderColor: colors.borderStrong,
+              backgroundColor: colors.bgSecondary,
+              opacity: page <= 1 ? 0.4 : 1,
+            },
+          ]}
+        >
+          <Ionicons name="chevron-back" size={14} color={colors.text} />
+          <Text style={[styles.pageBtnText, { color: colors.text }]}>Prev</Text>
+        </TouchableOpacity>
+        <Text style={[styles.pageNum, { color: colors.text }]}>
+          {page} / {totalPages}
+        </Text>
+        <TouchableOpacity
+          disabled={page >= totalPages}
+          onPress={() => onPageChange(page + 1)}
+          style={[
+            styles.pageBtn,
+            {
+              borderColor: colors.borderStrong,
+              backgroundColor: colors.bgSecondary,
+              opacity: page >= totalPages ? 0.4 : 1,
+            },
+          ]}
+        >
+          <Text style={[styles.pageBtnText, { color: colors.text }]}>Next</Text>
+          <Ionicons name="chevron-forward" size={14} color={colors.text} />
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
@@ -343,183 +506,279 @@ export function LoadingView({ message = 'Loading...' }: { message?: string }) {
   const { colors } = useThemeStore();
   return (
     <View style={[styles.loadingWrap, { backgroundColor: colors.bg }]}>
-      <ActivityIndicator size="large" color={colors.primary} />
+      <ActivityIndicator size="small" color={colors.text} />
       <Text style={[styles.loadingText, { color: colors.textMuted }]}>{message}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  responsiveWrap: {
+    width: '100%',
+    maxWidth: Platform.OS === 'web' ? 760 : undefined,
+    alignSelf: 'center',
+  },
   card: {
-    borderRadius: 14,
+    borderRadius: RADII.md,
     borderWidth: 1,
-    padding: 14,
+    padding: 13,
   },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 13,
-    paddingHorizontal: 18,
-    borderRadius: 12,
+    gap: 7,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: RADII.md,
   },
   buttonCompact: {
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: RADII.sm,
   },
   buttonText: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontFamily: FONTS.semibold,
+    fontSize: 13.5,
+    letterSpacing: -0.1,
   },
   buttonTextCompact: {
-    fontSize: 13,
+    fontSize: 12,
   },
   inputWrap: {
     marginBottom: 12,
   },
   inputLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 6,
+    fontFamily: FONTS.semibold,
+    fontSize: 11.5,
+    marginBottom: 5,
   },
   inputBox: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 11,
-    paddingHorizontal: 12,
+    borderRadius: RADII.sm,
+    paddingHorizontal: 11,
   },
   input: {
+    fontFamily: FONTS.regular,
     flex: 1,
-    fontSize: 14,
-    paddingVertical: 11,
+    fontSize: 13.5,
+    paddingVertical: 10,
   },
   inputMultiline: {
-    minHeight: 72,
+    minHeight: 68,
     textAlignVertical: 'top',
   },
   inputError: {
+    fontFamily: FONTS.medium,
     fontSize: 11,
     marginTop: 4,
   },
   badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: RADII.xs,
+    borderWidth: 1,
     alignSelf: 'flex-start',
   },
+  badgeDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 1,
+  },
   badgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    fontFamily: FONTS.bold,
+    fontSize: 9.5,
+    letterSpacing: 0.4,
     textTransform: 'uppercase',
   },
   statCard: {
     flex: 1,
     minWidth: '46%',
-  },
-  statTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
   },
   statLabel: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontFamily: FONTS.semibold,
+    fontSize: 10,
     textTransform: 'uppercase',
-    letterSpacing: 0.4,
-    flex: 1,
-  },
-  statIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
+    letterSpacing: 0.6,
+    marginBottom: 5,
   },
   statValue: {
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    fontFamily: FONTS.bold,
+    fontSize: 21,
+    letterSpacing: -0.6,
+    fontVariant: ['tabular-nums'],
   },
   statSub: {
+    fontFamily: FONTS.regular,
     fontSize: 11,
-    marginTop: 2,
+    marginTop: 3,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 10,
-    marginTop: 18,
+    marginTop: 22,
+    paddingBottom: 6,
+    borderBottomWidth: 1,
   },
   sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontFamily: FONTS.bold,
+    fontSize: 11,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
   },
   sectionAction: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontFamily: FONTS.semibold,
+    fontSize: 12,
   },
   emptyWrap: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 40,
-    paddingHorizontal: 24,
-  },
-  emptyIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
+    paddingHorizontal: 20,
+    gap: 6,
   },
   emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontFamily: FONTS.semibold,
+    fontSize: 14,
     textAlign: 'center',
   },
   emptyDesc: {
-    fontSize: 13,
+    fontFamily: FONTS.regular,
+    fontSize: 12,
     textAlign: 'center',
-    marginTop: 4,
-    lineHeight: 18,
+    lineHeight: 17,
   },
   syncBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: RADII.sm,
+    borderWidth: 1,
     marginBottom: 12,
   },
   syncLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flex: 1,
+  },
+  syncRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  syncAction: {
+    fontFamily: FONTS.semibold,
+    fontSize: 11,
   },
   syncDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 1,
   },
   syncText: {
+    fontFamily: FONTS.medium,
     fontSize: 12,
-    fontWeight: '700',
+  },
+  heroBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    marginBottom: 12,
+  },
+  heroEyebrow: {
+    fontFamily: FONTS.bold,
+    color: '#b8d8ee',
+    fontSize: 9.5,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginBottom: 3,
+  },
+  heroTitle: {
+    fontFamily: FONTS.bold,
+    color: '#ffffff',
+    fontSize: 16,
+    letterSpacing: -0.3,
+  },
+  heroSub: {
+    fontFamily: FONTS.regular,
+    color: '#d4e6f4',
+    fontSize: 11.5,
+    lineHeight: 16,
+    marginTop: 2,
+  },
+  heroBtn: {
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: RADII.sm,
+  },
+  heroBtnText: {
+    fontFamily: FONTS.bold,
+    color: '#0f4c75',
+    fontSize: 12,
+  },
+  pageBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: RADII.sm,
+    borderWidth: 1,
+    marginTop: 4,
+    marginBottom: 14,
+  },
+  pageMeta: {
+    fontFamily: FONTS.regular,
+    fontSize: 11,
+  },
+  pageControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  pageBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: RADII.xs,
+    borderWidth: 1,
+  },
+  pageBtnText: {
+    fontFamily: FONTS.semibold,
+    fontSize: 11,
+  },
+  pageNum: {
+    fontFamily: FONTS.bold,
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
   },
   loadingWrap: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: 10,
   },
   loadingText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontFamily: FONTS.medium,
+    fontSize: 12,
   },
 });

@@ -11,8 +11,12 @@ export interface ThemeColors {
   textSecondary: string;
   textMuted: string;
   primary: string;
+  primaryFg: string;
+  primaryHover: string;
   primarySoft: string;
   primaryText: string;
+  accent: string;
+  accentSoft: string;
   success: string;
   successSoft: string;
   warning: string;
@@ -25,61 +29,94 @@ export interface ThemeColors {
   purpleSoft: string;
   inputBg: string;
   tabBarBg: string;
+  bannerBg: string;
+  bannerBorder: string;
   shadow: string;
 }
 
-export const DARK_COLORS: ThemeColors = {
-  bg: '#0a0e1a',
-  bgSecondary: '#0f172a',
-  card: '#111827',
-  cardElevated: '#1e293b',
-  border: '#1e293b',
-  borderStrong: '#334155',
-  text: '#f1f5f9',
-  textSecondary: '#cbd5e1',
-  textMuted: '#64748b',
-  primary: '#6366f1',
-  primarySoft: 'rgba(99, 102, 241, 0.14)',
-  primaryText: '#818cf8',
-  success: '#10b981',
-  successSoft: 'rgba(16, 185, 129, 0.14)',
-  warning: '#f59e0b',
-  warningSoft: 'rgba(245, 158, 11, 0.14)',
-  danger: '#ef4444',
-  dangerSoft: 'rgba(239, 68, 68, 0.14)',
-  info: '#0ea5e9',
-  infoSoft: 'rgba(14, 165, 233, 0.14)',
-  purple: '#a855f7',
-  purpleSoft: 'rgba(168, 85, 247, 0.14)',
-  inputBg: '#0f172a',
-  tabBarBg: '#0b1120',
-  shadow: '#000000',
-};
+/**
+ * Balanced, slightly sharper enterprise radii (no bubbles, no harsh 0px).
+ */
+export const RADII = {
+  xs: 3,
+  sm: 4,
+  md: 6,
+  lg: 7,
+  sheet: 10,
+  pill: 4,
+} as const;
 
+/**
+ * Light theme — Maritime Freight & Aviation Cargo palette
+ * (Inspired by Maersk / Kuehne+Nagel / modern freight forwarding software).
+ */
 export const LIGHT_COLORS: ThemeColors = {
-  bg: '#f8fafc',
-  bgSecondary: '#f1f5f9',
+  bg: '#f4f6f9',
+  bgSecondary: '#eaeff5',
   card: '#ffffff',
-  cardElevated: '#ffffff',
-  border: '#e2e8f0',
-  borderStrong: '#cbd5e1',
-  text: '#0f172a',
-  textSecondary: '#334155',
-  textMuted: '#64748b',
-  primary: '#4f46e5',
-  primarySoft: '#eef2ff',
-  primaryText: '#4338ca',
-  success: '#059669',
-  successSoft: '#ecfdf5',
-  warning: '#d97706',
-  warningSoft: '#fffbeb',
-  danger: '#dc2626',
-  dangerSoft: '#fff1f2',
-  info: '#0284c7',
-  infoSoft: '#f0f9ff',
-  purple: '#7c3aed',
-  purpleSoft: '#f5f3ff',
+  cardElevated: '#f0f4f8',
+  border: '#d8e1eb',
+  borderStrong: '#becbd9',
+  text: '#0f1c2b',
+  textSecondary: '#33485c',
+  textMuted: '#64798d',
+  primary: '#0f4c75',       // Deep maritime steel blue
+  primaryFg: '#ffffff',
+  primaryHover: '#0b3b5b',
+  primarySoft: '#e6f0f7',
+  primaryText: '#0f4c75',
+  accent: '#0e7490',        // Freight cyan-teal
+  accentSoft: '#e6f4f7',
+  success: '#0f766e',       // Delivered / Synced teal-green
+  successSoft: '#e6f5f3',
+  warning: '#b45309',       // Draft / Pending cargo amber
+  warningSoft: '#fdf4e7',
+  danger: '#b91c1c',        // Cancelled / DGD hazard red
+  dangerSoft: '#fceeee',
+  info: '#1d5fa7',          // In-transit airway blue
+  infoSoft: '#eaf2fb',
+  purple: '#475569',        // Slate neutral for purchase/secondary
+  purpleSoft: '#edf1f5',
   inputBg: '#ffffff',
   tabBarBg: '#ffffff',
-  shadow: '#0f172a',
+  bannerBg: '#0f4c75',      // Solid maritime blue banner (no gradient)
+  bannerBorder: '#0b3b5b',
+  shadow: '#0f1c2b',
+};
+
+/**
+ * Dark theme — Deep Cargo Slate & Steel Blue palette.
+ */
+export const DARK_COLORS: ThemeColors = {
+  bg: '#0b1218',
+  bgSecondary: '#111b24',
+  card: '#101a23',
+  cardElevated: '#172430',
+  border: '#22313f',
+  borderStrong: '#304456',
+  text: '#eef3f7',
+  textSecondary: '#c4d1dd',
+  textMuted: '#7f95a9',
+  primary: '#2b7bb9',       // Crisp steel blue
+  primaryFg: '#ffffff',
+  primaryHover: '#23689d',
+  primarySoft: '#132a3c',
+  primaryText: '#6bb3e8',
+  accent: '#22a6b3',        // Operational teal
+  accentSoft: '#112c33',
+  success: '#2dd4bf',
+  successSoft: '#102927',
+  warning: '#f59e0b',
+  warningSoft: '#2b200e',
+  danger: '#f87171',
+  dangerSoft: '#2d1616',
+  info: '#60a5fa',
+  infoSoft: '#13263e',
+  purple: '#94a3b8',
+  purpleSoft: '#1a2430',
+  inputBg: '#0d161e',
+  tabBarBg: '#0c141b',
+  bannerBg: '#12324a',      // Solid deep sea banner (no gradient)
+  bannerBorder: '#1f4b6c',
+  shadow: '#000000',
 };

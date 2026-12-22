@@ -4,7 +4,7 @@ export const PORTAL_PRESETS: PortalPreset[] = [
   {
     id: 'cloud',
     label: 'Cloud Portal (Production)',
-    url: 'https://cargohub-api.onrender.com/api',
+    url: 'https://cargo-ms.onrender.com/api',
     description: 'Syncs live with CargoMS Web Portal & Neon PostgreSQL',
   },
   {

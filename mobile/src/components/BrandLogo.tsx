@@ -1,7 +1,10 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { useThemeStore } from '../store/themeStore';
+import { RADII } from '../theme/colors';
+import { FONTS } from '../theme/typography';
+
+const LOGO_IMAGE = require('../../assets/icon.png');
 
 interface BrandLogoProps {
   size?: 'sm' | 'md' | 'lg';
@@ -9,34 +12,53 @@ interface BrandLogoProps {
   showText?: boolean;
 }
 
-export function BrandLogo({ size = 'md', subtitle = 'Logistics OS', showText = true }: BrandLogoProps) {
+export function BrandLogo({ size = 'md', subtitle, showText = true }: BrandLogoProps) {
   const { colors } = useThemeStore();
-  const iconBox = size === 'sm' ? 34 : size === 'lg' ? 54 : 42;
-  const iconSize = size === 'sm' ? 18 : size === 'lg' ? 28 : 22;
-  const titleSize = size === 'sm' ? 15 : size === 'lg' ? 24 : 18;
+  const box = size === 'sm' ? 32 : size === 'lg' ? 50 : 40;
+  const imgSize = box - 4;
+  const titleSize = size === 'sm' ? 16 : size === 'lg' ? 23 : 18;
+  const titleLine = size === 'sm' ? 20 : size === 'lg' ? 28 : 22;
 
   return (
     <View style={styles.row}>
       <View
         style={[
-          styles.logoBox,
+          styles.iconFrame,
           {
-            width: iconBox,
-            height: iconBox,
-            borderRadius: iconBox * 0.28,
-            backgroundColor: colors.primary,
+            width: box,
+            height: box,
+            borderRadius: RADII.sm,
           },
         ]}
       >
-        <Ionicons name="airplane" size={iconSize} color="#ffffff" />
+        <Image
+          source={LOGO_IMAGE}
+          resizeMode="contain"
+          style={{
+            width: imgSize,
+            height: imgSize,
+          }}
+        />
       </View>
+
       {showText && (
         <View style={styles.textWrap}>
-          <Text style={[styles.title, { color: colors.text, fontSize: titleSize }]}>
-            Cargo<Text style={{ color: colors.primaryText }}>MS</Text>
+          <Text
+            style={[
+              styles.title,
+              { color: colors.text, fontSize: titleSize, lineHeight: titleLine },
+            ]}
+            numberOfLines={1}
+          >
+            Cargo<Text style={{ color: colors.primary }}>Hub</Text>
           </Text>
           {subtitle ? (
-            <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitle}</Text>
+            <Text
+              style={[styles.subtitle, { color: colors.textMuted }]}
+              numberOfLines={1}
+            >
+              {subtitle}
+            </Text>
           ) : null}
         </View>
       )}
@@ -48,24 +70,29 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 11,
+    flexShrink: 1,
   },
-  logoBox: {
+  iconFrame: {
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
+    overflow: 'hidden',
   },
   textWrap: {
     justifyContent: 'center',
+    flexShrink: 1,
   },
   title: {
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    fontFamily: FONTS.extrabold,
+    letterSpacing: -0.4,
   },
   subtitle: {
-    fontSize: 10,
-    fontWeight: '600',
+    fontFamily: FONTS.semibold,
+    fontSize: 9.5,
+    lineHeight: 13,
     textTransform: 'uppercase',
-    letterSpacing: 1.1,
-    marginTop: -1,
+    letterSpacing: 0.9,
+    marginTop: 2,
   },
 });

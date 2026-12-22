@@ -231,7 +231,7 @@ export function MasterUsersScreen() {
                         { backgroundColor: active ? colors.primary : colors.bgSecondary },
                       ]}
                     >
-                      <Text style={{ color: active ? '#fff' : colors.textSecondary, fontSize: 11, fontWeight: '700' }}>
+                      <Text style={{ color: active ? colors.primaryFg : colors.textSecondary, fontSize: 11, fontWeight: '700' }}>
                         {r}
                       </Text>
                     </TouchableOpacity>
@@ -284,19 +284,19 @@ const styles = StyleSheet.create({
   list: { padding: 16, paddingTop: 4, paddingBottom: 32 },
   card: { marginBottom: 10 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  avatar: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  name: { fontSize: 14, fontWeight: '700' },
+  avatar: { width: 34, height: 34, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  name: { fontSize: 13.5, fontWeight: '700' },
   email: { fontSize: 11, marginTop: 1 },
-  metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
-  keyText: { fontSize: 11, fontWeight: '700', marginTop: 6 },
+  metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
+  keyText: { fontSize: 11, fontWeight: '700', marginTop: 5 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1, padding: 20, paddingBottom: 30 },
-  sheetHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  sheetTitle: { fontSize: 17, fontWeight: '800' },
-  label: { fontSize: 12, fontWeight: '600', marginBottom: 6 },
-  roleRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  roleChip: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
-  servicesWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  svcChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end' },
+  sheet: { borderTopLeftRadius: 12, borderTopRightRadius: 12, borderWidth: 1, padding: 18, paddingBottom: 28 },
+  sheetHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  sheetTitle: { fontSize: 16, fontWeight: '800' },
+  label: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 5 },
+  roleRow: { flexDirection: 'row', gap: 6, marginBottom: 10 },
+  roleChip: { flex: 1, paddingVertical: 7, borderRadius: 4, alignItems: 'center' },
+  servicesWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
+  svcChip: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 4, borderWidth: 1 },
 });

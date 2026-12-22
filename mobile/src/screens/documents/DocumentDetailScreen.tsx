@@ -43,8 +43,12 @@ import {
   Card,
   Input,
   LoadingView,
+  ResponsiveContainer,
   StatusPill,
 } from '../../components/ui';
+import { DocumentSheetViewer } from '../../components/DocumentSheetViewer';
+import { ConfirmModal } from '../../components/ConfirmModal';
+import { FONTS } from '../../theme/typography';
 
 export function DocumentDetailScreen({ navigation, route }: any) {
   const { colors } = useThemeStore();
@@ -56,10 +60,24 @@ export function DocumentDetailScreen({ navigation, route }: any) {
   const initialCategory: DocumentCategory =
     route?.params?.category || DOCUMENT_TYPES[initialType]?.category || 'OTHER';
   const initialInvoiceKind: 'SALES' | 'PURCHASE' = route?.params?.invoiceKind || 'SALES';
+  const templateData: Record<string, any> | undefined = route?.params?.templateData;
 
   const [loading, setLoading] = useState(initialMode === 'edit');
   const [saving, setSaving] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [previousStatus, setPreviousStatus] = useState<DocumentStatus | null>(null);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    tone: 'primary' | 'danger' | 'warning' | 'success';
+    icon?: keyof typeof Ionicons.glyphMap;
+    action: () => Promise<void> | void;
+  } | null>(null);
+  // Existing documents open in Read-Only Template Viewer first; user taps "Edit" to open the form.
+  const [isEditing, setIsEditing] = useState(initialMode === 'create');
+  // When editing/creating, default to filling directly inside the visual Template Sheet!
+  const [editorStyle, setEditorStyle] = useState<'template' | 'form'>('template');
 
   const [documentType, setDocumentType] = useState(initialType);
   const [category, setCategory] = useState<DocumentCategory>(initialCategory);
@@ -71,10 +89,13 @@ export function DocumentDetailScreen({ navigation, route }: any) {
     invoiceKind: initialInvoiceKind,
     taxType: 'INTRA_STATE',
     invoiceDate: new Date().toLocaleDateString('en-GB'),
+    ...(templateData || {}),
   });
-  const [items, setItems] = useState<InvoiceLineItem[]>([
-    { sn: 1, description: '', hsnCode: '996713', qty: 1, unit: 'Pcs', price: 0, gstRate: 18 },
-  ]);
+  const [items, setItems] = useState<InvoiceLineItem[]>(
+    Array.isArray(templateData?.items) && templateData.items.length > 0
+      ? templateData.items
+      : [{ sn: 1, description: '', hsnCode: '996713', qty: 1, unit: 'Pcs', price: 0, gstRate: 18 }]
+  );
 
   const isTaxInvoice = documentType === 'TAX_INVOICE';
   const isPurchase = isTaxInvoice && formData.invoiceKind === 'PURCHASE';
@@ -194,13 +215,8 @@ export function DocumentDetailScreen({ navigation, route }: any) {
           data: mergedData,
         });
         await refreshPendingCount();
-        Alert.alert(
-          res.queuedOffline ? 'Saved Offline' : 'Document Saved',
-          res.queuedOffline
-            ? 'Queued locally and will sync automatically when back online.'
-            : 'Saved & synchronized with your active CargoMS portal.',
-          [{ text: 'OK', onPress: () => navigation.goBack() }]
-        );
+        // Redirect immediately to the newly created document's Template Preview screen
+        navigation.replace('DocumentDetail', { id: res.document.id, mode: 'edit' });
       } else {
         const res = await updateDocument(docId, {
           documentNumber: documentNumber.trim() || undefined,
@@ -209,12 +225,8 @@ export function DocumentDetailScreen({ navigation, route }: any) {
           data: mergedData,
         });
         await refreshPendingCount();
-        Alert.alert(
-          res.queuedOffline ? 'Updated Offline' : 'Document Updated',
-          res.queuedOffline
-            ? 'Queued locally and will sync when connectivity returns.'
-            : 'Changes synced across CargoMS portals.'
-        );
+        // Return immediately to the Document Preview screen showing the saved changes
+        setIsEditing(false);
       }
     } catch (err: any) {
       Alert.alert('Save Failed', err?.message || 'Could not save document.');
@@ -223,58 +235,111 @@ export function DocumentDetailScreen({ navigation, route }: any) {
     }
   };
 
-  const handleStatusChange = async (nextStatus: DocumentStatus) => {
+  const requestStatusChange = (nextStatus: DocumentStatus) => {
+    const label = nextStatus.replace(/_/g, ' ');
+    const isCancel = nextStatus === 'CANCELLED';
+    setConfirmState({
+      title: `Mark as ${label}?`,
+      message: `Change ${documentNumber || 'this document'} from ${status.replace(/_/g, ' ')} to ${label}? You can undo right after.`,
+      confirmLabel: `Mark ${label}`,
+      tone: isCancel ? 'danger' : nextStatus === 'COMPLETED' ? 'success' : 'warning',
+      icon: isCancel ? 'close-circle-outline' : 'swap-horizontal-outline',
+      action: () => executeStatusChange(nextStatus),
+    });
+  };
+
+  const executeStatusChange = async (nextStatus: DocumentStatus) => {
+    const prev = status;
+    setConfirmState(null);
     if (!docId) {
+      setPreviousStatus(prev);
       setStatus(nextStatus);
       return;
     }
     try {
       const res = await updateDocumentStatus(docId, nextStatus, `Updated from CargoMS Mobile`);
+      setPreviousStatus(prev);
       setStatus(nextStatus);
       await refreshPendingCount();
-      Alert.alert(
-        res.queuedOffline ? 'Queued Offline' : 'Status Updated',
-        `Document status changed to ${nextStatus.replace(/_/g, ' ')}.`
-      );
+      if (res.queuedOffline) {
+        Alert.alert('Queued Offline', `Status set to ${nextStatus.replace(/_/g, ' ')}.`);
+      }
     } catch (err: any) {
       Alert.alert('Status Error', err?.message || 'Unable to change status.');
     }
   };
 
-  const handleDuplicate = async () => {
+  const handleUndoStatus = () => {
+    // Allow undoing either the session's previousStatus or the prior entry in status history
+    const fallbackPrev =
+      previousStatus ||
+      (history.length >= 2 ? history[1]?.status : null) ||
+      (status !== 'DRAFT' ? 'DRAFT' : null);
+    if (!fallbackPrev || fallbackPrev === status) return;
+    setConfirmState({
+      title: 'Undo Status Change?',
+      message: `Revert ${documentNumber || 'this document'} back to ${fallbackPrev.replace(/_/g, ' ')}?`,
+      confirmLabel: `Revert to ${fallbackPrev.replace(/_/g, ' ')}`,
+      tone: 'warning',
+      icon: 'arrow-undo-outline',
+      action: async () => {
+        setConfirmState(null);
+        if (!docId) {
+          setStatus(fallbackPrev);
+          setPreviousStatus(null);
+          return;
+        }
+        try {
+          await updateDocumentStatus(docId, fallbackPrev, `Reverted status from CargoMS Mobile`);
+          setStatus(fallbackPrev);
+          setPreviousStatus(null);
+          await refreshPendingCount();
+        } catch (err: any) {
+          Alert.alert('Undo Failed', err?.message || 'Could not revert status on server.');
+        }
+      },
+    });
+  };
+
+  const handleDuplicate = () => {
     if (!docId) return;
-    try {
-      const copy = await duplicateDocument(docId);
-      Alert.alert('Duplicated', `Created copy ${copy.documentNumber || ''}`, [
-        {
-          text: 'Open Copy',
-          onPress: () => navigation.replace('DocumentDetail', { id: copy.id, mode: 'edit' }),
-        },
-        { text: 'Stay Here' },
-      ]);
-    } catch (err: any) {
-      Alert.alert('Duplicate Failed', err?.message || 'Could not duplicate document.');
-    }
+    setConfirmState({
+      title: 'Duplicate Document?',
+      message: `Create a new draft copy of ${documentNumber || 'this document'}?`,
+      confirmLabel: 'Duplicate',
+      tone: 'primary',
+      icon: 'copy-outline',
+      action: async () => {
+        setConfirmState(null);
+        try {
+          const copy = await duplicateDocument(docId);
+          navigation.replace('DocumentDetail', { id: copy.id, mode: 'edit' });
+        } catch (err: any) {
+          Alert.alert('Duplicate Failed', err?.message || 'Could not duplicate document.');
+        }
+      },
+    });
   };
 
   const handleDelete = () => {
     if (!docId) return;
-    Alert.alert('Delete Document', 'Are you sure you want to delete this document?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteDocument(docId);
-            await refreshPendingCount();
-            navigation.goBack();
-          } catch (err: any) {
-            Alert.alert('Delete Failed', err?.message || 'Unable to delete document.');
-          }
-        },
+    setConfirmState({
+      title: 'Delete Document?',
+      message: `Are you sure you want to permanently delete ${documentNumber || 'this document'}?`,
+      confirmLabel: 'Delete',
+      tone: 'danger',
+      icon: 'trash-outline',
+      action: async () => {
+        setConfirmState(null);
+        try {
+          await deleteDocument(docId);
+          await refreshPendingCount();
+          navigation.goBack();
+        } catch (err: any) {
+          Alert.alert('Delete Failed', err?.message || 'Unable to delete document.');
+        }
       },
-    ]);
+    });
   };
 
   const handleSharePdf = async () => {
@@ -318,35 +383,26 @@ export function DocumentDetailScreen({ navigation, route }: any) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          {/* Header Summary Card */}
-          <Card style={{ marginBottom: 12 }}>
-            <View style={styles.topMeta}>
-              <Badge label={DOCUMENT_TYPES[documentType]?.shortName || documentType} tone="primary" />
-              <StatusPill status={status} />
-            </View>
-            <Input
-              label={isTaxInvoice ? 'Invoice / Bill Number' : 'Document / AWB / B/L Number'}
-              placeholder={isTaxInvoice ? 'INV/001/2026-27' : isAir ? '176-12345678' : 'DOC-2026-001'}
-              value={documentNumber}
-              onChangeText={setDocumentNumber}
-              containerStyle={{ marginTop: 10 }}
-            />
-            <Input
-              label="Reference Title"
-              placeholder="Optional descriptive title"
-              value={title}
-              onChangeText={setTitle}
-            />
+          <ResponsiveContainer>
+          {!isEditing ? (
+            /* ─── READ-ONLY ACTUAL TEMPLATE VIEWER ─── */
+            <>
+              <View style={styles.modeBar}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="eye-outline" size={16} color={colors.primaryText} />
+                  <Text style={[styles.modeBarText, { color: colors.text }]}>
+                    Document Preview
+                  </Text>
+                </View>
+                <StatusPill status={status} />
+              </View>
 
-            {initialMode === 'edit' && docId ? (
-              <View style={styles.pdfRow}>
+              <View style={styles.viewerActions}>
                 <Button
-                  title="Share PDF"
-                  icon="share-outline"
-                  variant="secondary"
+                  title="Edit"
+                  icon="create-outline"
                   compact
-                  loading={pdfBusy}
-                  onPress={handleSharePdf}
+                  onPress={() => setIsEditing(true)}
                   style={{ flex: 1 }}
                 />
                 <Button
@@ -358,32 +414,223 @@ export function DocumentDetailScreen({ navigation, route }: any) {
                   onPress={handlePrintPdf}
                   style={{ flex: 1 }}
                 />
+                <Button
+                  title="PDF"
+                  icon="share-outline"
+                  variant="secondary"
+                  compact
+                  loading={pdfBusy}
+                  onPress={handleSharePdf}
+                  style={{ flex: 1 }}
+                />
               </View>
-            ) : null}
-          </Card>
 
-          {/* Status Workflow */}
-          {nextStatuses.length > 0 ? (
-            <Card style={{ marginBottom: 12 }}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Workflow Status</Text>
-              <View style={styles.statusChips}>
-                {nextStatuses.map((s) => (
-                  <TouchableOpacity
-                    key={s}
-                    onPress={() => handleStatusChange(s)}
-                    style={[
-                      styles.statusChip,
-                      { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-                    ]}
-                  >
-                    <Text style={{ color: colors.primaryText, fontSize: 12, fontWeight: '700' }}>
-                      Mark {s.replace(/_/g, ' ')}
+              <DocumentSheetViewer
+                documentType={documentType}
+                category={category}
+                documentNumber={documentNumber}
+                title={title}
+                status={status}
+                data={formData}
+                items={items}
+                totals={totals}
+              />
+
+              {/* Status Workflow + Undo */}
+              {(nextStatuses.length > 0 || previousStatus || status !== 'DRAFT') ? (
+                <Card style={{ marginBottom: 12 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0 }]}>
+                      Update Status
                     </Text>
-                  </TouchableOpacity>
-                ))}
+                    {(previousStatus || status !== 'DRAFT') ? (
+                      <TouchableOpacity
+                        onPress={handleUndoStatus}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
+                          borderRadius: 4,
+                          borderWidth: 1,
+                          borderColor: colors.warning + '66',
+                          backgroundColor: colors.warningSoft,
+                        }}
+                      >
+                        <Ionicons name="arrow-undo-outline" size={13} color={colors.warning} />
+                        <Text style={{ color: colors.warning, fontSize: 11, fontFamily: FONTS.bold }}>
+                          Undo{previousStatus ? ` (${previousStatus.replace(/_/g, ' ')})` : ''}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                  <View style={styles.statusChips}>
+                    {nextStatuses.map((s) => (
+                      <TouchableOpacity
+                        key={s}
+                        onPress={() => requestStatusChange(s)}
+                        style={[
+                          styles.statusChip,
+                          {
+                            backgroundColor: s === 'CANCELLED' ? colors.dangerSoft : colors.primarySoft,
+                            borderColor: s === 'CANCELLED' ? colors.danger : colors.primary,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: s === 'CANCELLED' ? colors.danger : colors.primaryText,
+                            fontSize: 11.5,
+                            fontFamily: FONTS.bold,
+                          }}
+                        >
+                          Mark {s.replace(/_/g, ' ')}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </Card>
+              ) : null}
+
+              {initialMode === 'edit' && docId ? (
+                <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+                  <Button
+                    title="Duplicate"
+                    icon="copy-outline"
+                    variant="secondary"
+                    compact
+                    onPress={handleDuplicate}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title="Delete"
+                    icon="trash-outline"
+                    variant="danger"
+                    compact
+                    onPress={handleDelete}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              ) : null}
+
+              {history.length > 0 ? (
+                <Card>
+                  <Text style={[styles.cardTitle, { color: colors.text }]}>Status History</Text>
+                  {history.map((h) => (
+                    <View key={h.id} style={[styles.histRow, { borderBottomColor: colors.border }]}>
+                      <StatusPill status={h.status} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                          {h.note || 'Status updated'}
+                        </Text>
+                        <Text style={{ color: colors.textMuted, fontSize: 10 }}>
+                          {h.changedBy || 'System'} • {formatShortDate(h.changedAt)}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                </Card>
+              ) : null}
+            </>
+          ) : (
+            /* ─── SEPARATE EDIT / INPUT FORM SECTION ─── */
+            <>
+              <View style={[styles.editBanner, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}>
+                <TouchableOpacity
+                  onPress={() => setIsEditing(false)}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                >
+                  <Ionicons name="arrow-back" size={16} color={colors.primaryText} />
+                  <Text style={{ color: colors.primaryText, fontSize: 12.5, fontFamily: FONTS.bold }}>
+                    {initialMode === 'create' ? 'Preview Sheet' : 'Back to Viewer'}
+                  </Text>
+                </TouchableOpacity>
+                <Badge label={initialMode === 'create' ? 'New' : 'Editing'} tone="primary" />
               </View>
-            </Card>
-          ) : null}
+
+              {/* Switch between direct Template Sheet Form and classic Stacked Input Form */}
+              <View style={[styles.styleSwitch, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <TouchableOpacity
+                  onPress={() => setEditorStyle('template')}
+                  style={[styles.styleSwitchBtn, editorStyle === 'template' && { backgroundColor: colors.primary }]}
+                >
+                  <Ionicons
+                    name="document-text-outline"
+                    size={13}
+                    color={editorStyle === 'template' ? colors.primaryFg : colors.textMuted}
+                  />
+                  <Text
+                    style={{
+                      fontFamily: FONTS.bold,
+                      fontSize: 11.5,
+                      color: editorStyle === 'template' ? colors.primaryFg : colors.textMuted,
+                    }}
+                  >
+                    Template Form
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setEditorStyle('form')}
+                  style={[styles.styleSwitchBtn, editorStyle === 'form' && { backgroundColor: colors.primary }]}
+                >
+                  <Ionicons
+                    name="list-outline"
+                    size={13}
+                    color={editorStyle === 'form' ? colors.primaryFg : colors.textMuted}
+                  />
+                  <Text
+                    style={{
+                      fontFamily: FONTS.bold,
+                      fontSize: 11.5,
+                      color: editorStyle === 'form' ? colors.primaryFg : colors.textMuted,
+                    }}
+                  >
+                    Standard Form
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {editorStyle === 'template' ? (
+                <DocumentSheetViewer
+                  documentType={documentType}
+                  category={category}
+                  documentNumber={documentNumber}
+                  title={title}
+                  status={status}
+                  data={formData}
+                  items={items}
+                  totals={totals}
+                  editable
+                  onChangeNumber={setDocumentNumber}
+                  onChangeTitle={setTitle}
+                  onChangeField={setField}
+                  onUpdateItem={updateItem}
+                  onAddItem={addItem}
+                  onRemoveItem={removeItem}
+                />
+              ) : (
+                <>
+              {/* Header Summary Card */}
+              <Card style={{ marginBottom: 12 }}>
+                <View style={styles.topMeta}>
+                  <Badge label={DOCUMENT_TYPES[documentType]?.shortName || documentType} tone="primary" />
+                  <StatusPill status={status} />
+                </View>
+                <Input
+                  label={isTaxInvoice ? 'Invoice / Bill Number' : 'Document / AWB / B/L Number'}
+                  placeholder={isTaxInvoice ? 'INV/001/2026-27' : isAir ? '176-12345678' : 'DOC-2026-001'}
+                  value={documentNumber}
+                  onChangeText={setDocumentNumber}
+                  containerStyle={{ marginTop: 10 }}
+                />
+                <Input
+                  label="Reference Title"
+                  placeholder="Optional descriptive title"
+                  value={title}
+                  onChangeText={setTitle}
+                />
+              </Card>
 
           {/* TAX INVOICE / PURCHASE BILL EDITOR */}
           {isTaxInvoice ? (
@@ -447,7 +694,7 @@ export function DocumentDetailScreen({ navigation, route }: any) {
                           },
                         ]}
                       >
-                        <Text style={{ color: active ? '#fff' : colors.textSecondary, fontSize: 12, fontWeight: '700' }}>
+                        <Text style={{ color: active ? colors.primaryFg : colors.textSecondary, fontSize: 12, fontWeight: '700' }}>
                           {tt === 'INTRA_STATE' ? 'CGST + SGST' : 'IGST'}
                         </Text>
                       </TouchableOpacity>
@@ -529,7 +776,7 @@ export function DocumentDetailScreen({ navigation, route }: any) {
                               },
                             ]}
                           >
-                            <Text style={{ color: active ? '#fff' : colors.textSecondary, fontSize: 11, fontWeight: '700' }}>
+                            <Text style={{ color: active ? colors.primaryFg : colors.textSecondary, fontSize: 11, fontWeight: '700' }}>
                               {rate}%
                             </Text>
                           </TouchableOpacity>
@@ -642,58 +889,54 @@ export function DocumentDetailScreen({ navigation, route }: any) {
               />
             </Card>
           )}
+                </>
+              )}
 
           {/* Save & Action Buttons */}
           <Button
             title={saving ? 'Saving...' : initialMode === 'create' ? 'Save & Sync Document' : 'Save Changes'}
             icon="save-outline"
             loading={saving}
-            onPress={handleSave}
+            onPress={() =>
+              setConfirmState({
+                title: initialMode === 'create' ? 'Save New Document?' : 'Save Changes?',
+                message: `Sync ${documentNumber || 'this document'} to your active CargoMS portal?`,
+                confirmLabel: initialMode === 'create' ? 'Save & Sync' : 'Save',
+                tone: 'success',
+                icon: 'save-outline',
+                action: async () => {
+                  setConfirmState(null);
+                  await handleSave();
+                },
+              })
+            }
             style={{ marginBottom: 10 }}
           />
-
-          {initialMode === 'edit' && docId ? (
-            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
-              <Button
-                title="Duplicate"
-                icon="copy-outline"
-                variant="secondary"
-                compact
-                onPress={handleDuplicate}
-                style={{ flex: 1 }}
-              />
-              <Button
-                title="Delete"
-                icon="trash-outline"
-                variant="danger"
-                compact
-                onPress={handleDelete}
-                style={{ flex: 1 }}
-              />
-            </View>
-          ) : null}
-
-          {/* Audit / Status History */}
-          {history.length > 0 ? (
-            <Card>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Status History</Text>
-              {history.map((h) => (
-                <View key={h.id} style={[styles.histRow, { borderBottomColor: colors.border }]}>
-                  <StatusPill status={h.status} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                      {h.note || 'Status updated'}
-                    </Text>
-                    <Text style={{ color: colors.textMuted, fontSize: 10 }}>
-                      {h.changedBy || 'System'} • {formatShortDate(h.changedAt)}
-                    </Text>
-                  </View>
-                </View>
-              ))}
-            </Card>
-          ) : null}
+          <Button
+            title="Cancel"
+            variant="secondary"
+            compact
+            onPress={() => setIsEditing(false)}
+            style={{ marginBottom: 14 }}
+          />
+            </>
+          )}
+          </ResponsiveContainer>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <ConfirmModal
+        visible={Boolean(confirmState)}
+        title={confirmState?.title || ''}
+        message={confirmState?.message || ''}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone}
+        icon={confirmState?.icon}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={() => {
+          confirmState?.action();
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -724,21 +967,63 @@ function TotalLine({
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { padding: 16, paddingBottom: 40 },
+  modeBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  modeBarText: {
+    fontFamily: FONTS.bold,
+    fontSize: 14,
+  },
+  viewerActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  editBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderRadius: 4,
+    marginBottom: 8,
+  },
+  styleSwitch: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: 4,
+    padding: 3,
+    marginBottom: 12,
+    gap: 4,
+  },
+  styleSwitchBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 7,
+    borderRadius: 3,
+  },
   topMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cardTitle: { fontSize: 15, fontWeight: '800', marginBottom: 10 },
   subLabel: { fontSize: 12, fontWeight: '600', marginBottom: 4 },
   pdfRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
   statusChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  statusChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 9, borderWidth: 1 },
-  row2: { flexDirection: 'row', gap: 10 },
-  row3: { flexDirection: 'row', gap: 8 },
-  taxToggle: { flex: 1, paddingVertical: 9, borderRadius: 10, borderWidth: 1, alignItems: 'center' },
-  itemsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  statusChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 4, borderWidth: 1 },
+  row2: { flexDirection: 'row', gap: 8 },
+  row3: { flexDirection: 'row', gap: 6 },
+  taxToggle: { flex: 1, paddingVertical: 8, borderRadius: 4, borderWidth: 1, alignItems: 'center' },
+  itemsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   addItemBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  lineItemBox: { borderWidth: 1, borderRadius: 12, padding: 10, marginBottom: 10 },
+  lineItemBox: { borderWidth: 1, borderRadius: 6, padding: 10, marginBottom: 8 },
   lineItemTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  gstRow: { flexDirection: 'row', gap: 6, marginTop: 2 },
-  gstChip: { flex: 1, paddingVertical: 6, borderRadius: 8, borderWidth: 1, alignItems: 'center' },
+  gstRow: { flexDirection: 'row', gap: 5, marginTop: 2 },
+  gstChip: { flex: 1, paddingVertical: 5, borderRadius: 4, borderWidth: 1, alignItems: 'center' },
   totalsBox: { borderTopWidth: 1, paddingTop: 10, marginTop: 4, gap: 6 },
   totalLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   histRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1 },

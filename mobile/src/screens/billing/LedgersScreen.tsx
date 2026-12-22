@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   intro: { fontSize: 12, lineHeight: 18, marginBottom: 12 },
   card: { marginBottom: 10, padding: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  icon: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 34, height: 34, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 14, fontWeight: '700' },
   group: { fontSize: 11, marginTop: 2 },
   bal: { fontSize: 14, fontWeight: '800', marginBottom: 3 },

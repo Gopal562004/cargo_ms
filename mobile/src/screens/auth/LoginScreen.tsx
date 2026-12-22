@@ -18,7 +18,9 @@ import { useSyncStore } from '../../store/syncStore';
 import { PORTAL_PRESETS } from '../../constants/cargo';
 import { testPortalConnection } from '../../services/syncService';
 import { BrandLogo } from '../../components/BrandLogo';
-import { Button, Card, Input } from '../../components/ui';
+import { Button, Card, Input, ResponsiveContainer } from '../../components/ui';
+import { RADII } from '../../theme/colors';
+import { FONTS } from '../../theme/typography';
 
 export function LoginScreen({ navigation }: any) {
   const { colors, mode, toggleTheme } = useThemeStore();
@@ -90,6 +92,7 @@ export function LoginScreen({ navigation }: any) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <ResponsiveContainer>
           {/* Top Bar */}
           <View style={styles.topRow}>
             <BrandLogo size="sm" subtitle="Mobile Suite" />
@@ -106,9 +109,9 @@ export function LoginScreen({ navigation }: any) {
           </View>
 
           <View style={styles.hero}>
-            <Text style={[styles.title, { color: colors.text }]}>Sign in to CargoMS</Text>
+            <Text style={[styles.title, { color: colors.text }]}>Sign in</Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-              Manage Air Waybills, Sea B/L, EDI, Tax Invoices & Ledgers with live multi-portal sync.
+              CargoHub multi-portal workspace — Air Waybills, Sea B/L, EDI & Tax Invoices.
             </Text>
           </View>
 
@@ -154,7 +157,7 @@ export function LoginScreen({ navigation }: any) {
                 <Text
                   style={[
                     styles.segmentText,
-                    { color: authMode === 'credentials' ? '#fff' : colors.textMuted },
+                    { color: authMode === 'credentials' ? colors.primaryFg : colors.textMuted },
                   ]}
                 >
                   Email / Username
@@ -173,7 +176,7 @@ export function LoginScreen({ navigation }: any) {
                 <Text
                   style={[
                     styles.segmentText,
-                    { color: authMode === 'license' ? '#fff' : colors.textMuted },
+                    { color: authMode === 'license' ? colors.primaryFg : colors.textMuted },
                   ]}
                 >
                   License Key
@@ -246,6 +249,7 @@ export function LoginScreen({ navigation }: any) {
           <Text style={[styles.footerNote, { color: colors.textMuted }]}>
             All documents, invoices, contacts, templates & subscriptions sync seamlessly with CargoMS Web & Desktop.
           </Text>
+          </ResponsiveContainer>
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -353,64 +357,64 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { padding: 20, paddingBottom: 40 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 },
-  iconBtn: { width: 38, height: 38, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  hero: { marginBottom: 20 },
-  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
-  subtitle: { fontSize: 14, lineHeight: 20, marginTop: 6 },
+  iconBtn: { width: 34, height: 34, borderRadius: RADII.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  hero: { marginBottom: 16 },
+  title: { fontFamily: FONTS.extrabold, fontSize: 24, letterSpacing: -0.5 },
+  subtitle: { fontFamily: FONTS.regular, fontSize: 13, lineHeight: 19, marginTop: 4 },
   portalPill: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: RADII.md,
     borderWidth: 1,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   portalPillLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, marginRight: 8 },
-  portalPillLabel: { fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
-  portalPillUrl: { fontSize: 12, fontWeight: '600', marginTop: 1 },
-  changeLink: { fontSize: 12, fontWeight: '700' },
-  formCard: { padding: 18 },
-  segment: { flexDirection: 'row', borderRadius: 10, padding: 4, marginBottom: 16 },
-  segmentBtn: { flex: 1, paddingVertical: 9, borderRadius: 8, alignItems: 'center' },
-  segmentText: { fontSize: 13, fontWeight: '700' },
+  portalPillLabel: { fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.8 },
+  portalPillUrl: { fontFamily: FONTS.semibold, fontSize: 12, marginTop: 1 },
+  changeLink: { fontFamily: FONTS.bold, fontSize: 12 },
+  formCard: { padding: 16 },
+  segment: { flexDirection: 'row', borderRadius: RADII.sm, padding: 3, marginBottom: 14 },
+  segmentBtn: { flex: 1, paddingVertical: 8, borderRadius: RADII.xs, alignItems: 'center' },
+  segmentText: { fontFamily: FONTS.semibold, fontSize: 12 },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 10,
-    borderRadius: 10,
-    marginBottom: 12,
+    padding: 9,
+    borderRadius: RADII.sm,
+    marginBottom: 10,
   },
   errorText: { fontSize: 12, fontWeight: '600', flex: 1 },
-  registerRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 16 },
-  footerNote: { fontSize: 11, textAlign: 'center', marginTop: 22, lineHeight: 16 },
+  registerRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 14 },
+  footerNote: { fontSize: 11, textAlign: 'center', marginTop: 18, lineHeight: 16 },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(0,0,0,0.65)',
     justifyContent: 'flex-end',
   },
   modalSheet: {
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    borderTopLeftRadius: RADII.sheet,
+    borderTopRightRadius: RADII.sheet,
     borderWidth: 1,
-    padding: 20,
-    paddingBottom: 32,
+    padding: 18,
+    paddingBottom: 28,
   },
   modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  modalTitle: { fontSize: 18, fontWeight: '800' },
-  modalSub: { fontSize: 12, marginBottom: 14, lineHeight: 17 },
-  presetCard: { borderRadius: 12, borderWidth: 1, padding: 12, marginBottom: 8 },
-  presetLabel: { fontSize: 13, fontWeight: '700' },
-  presetUrl: { fontSize: 11, fontWeight: '600', marginTop: 2 },
-  presetDesc: { fontSize: 11, marginTop: 2 },
+  modalTitle: { fontSize: 16, fontWeight: '800' },
+  modalSub: { fontSize: 12, marginBottom: 12, lineHeight: 17 },
+  presetCard: { borderRadius: RADII.sm, borderWidth: 1, padding: 10, marginBottom: 7 },
+  presetLabel: { fontSize: 12.5, fontWeight: '700' },
+  presetUrl: { fontSize: 11, fontWeight: '600', marginTop: 1 },
+  presetDesc: { fontSize: 11, marginTop: 1 },
   testBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 10,
-    borderRadius: 10,
+    padding: 9,
+    borderRadius: RADII.sm,
     marginBottom: 6,
   },
 });

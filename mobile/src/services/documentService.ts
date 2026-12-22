@@ -37,7 +37,7 @@ export async function getAllDocuments(params: {
 } = {}): Promise<{ documents: DocumentRecord[]; fromCache: boolean }> {
   try {
     const res = await api.get('/documents', {
-      params: { limit: 150, ...params },
+      params: { limit: 100, ...params },
     });
     const docs = extractDocuments(res);
     // Cache full unfiltered fetches for offline use

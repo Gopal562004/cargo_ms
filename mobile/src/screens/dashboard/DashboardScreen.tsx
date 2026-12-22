@@ -23,16 +23,24 @@ import {
 import {
   getUserScopeSubtitle,
   hasServiceAccess,
+  isDocumentTypeAllowed,
   isSubscriptionExpired,
 } from '../../constants/permissions';
 import {
   Badge,
   Card,
+  HeroBanner,
+  ResponsiveContainer,
   SectionHeader,
   StatCard,
   StatusPill,
+  SubscriptionNoticeBanner,
   SyncStatusBanner,
 } from '../../components/ui';
+import { DashboardAnalytics } from '../../components/DashboardAnalytics';
+import { BrandLogo } from '../../components/BrandLogo';
+import { RADII } from '../../theme/colors';
+import { FONTS } from '../../theme/typography';
 
 export function DashboardScreen({ navigation }: any) {
   const { colors, mode, toggleTheme } = useThemeStore();
@@ -45,9 +53,9 @@ export function DashboardScreen({ navigation }: any) {
   const loadData = useCallback(async () => {
     try {
       const { documents } = await getAllDocuments();
-      setDocs(documents);
+      setDocs(documents.filter((d) => isDocumentTypeAllowed(user, d.documentType)));
     } catch {}
-  }, []);
+  }, [user]);
 
   useFocusEffect(
     useCallback(() => {
@@ -137,20 +145,12 @@ export function DashboardScreen({ navigation }: any) {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
       >
-        {/* Greeting Header */}
-        <View style={styles.header}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.greeting, { color: colors.textMuted }]}>
-              {user?.company || 'CargoMS Logistics OS'}
-            </Text>
-            <Text style={[styles.userName, { color: colors.text }]} numberOfLines={1}>
-              Hi, {user?.name?.split(' ')[0] || 'Operator'}
-            </Text>
-            <Text style={[styles.scope, { color: colors.textMuted }]} numberOfLines={1}>
-              {getUserScopeSubtitle(user)}
-            </Text>
+        <ResponsiveContainer>
+        {/* Top Brand Bar + Greeting */}
+        <View style={styles.topBrandBar}>
+          <View style={{ flex: 1, marginRight: 12 }}>
+            <BrandLogo size="sm" subtitle={user?.company || 'Logistics OS'} />
           </View>
-
           <View style={styles.headerActions}>
             <TouchableOpacity
               onPress={toggleTheme}
@@ -158,7 +158,7 @@ export function DashboardScreen({ navigation }: any) {
             >
               <Ionicons
                 name={mode === 'dark' ? 'sunny' : 'moon'}
-                size={18}
+                size={17}
                 color={mode === 'dark' ? '#fbbf24' : colors.textSecondary}
               />
             </TouchableOpacity>
@@ -166,14 +166,32 @@ export function DashboardScreen({ navigation }: any) {
               onPress={() => navigation.navigate('Settings')}
               style={[styles.avatar, { backgroundColor: colors.primary }]}
             >
-              <Text style={styles.avatarText}>
+              <Text style={[styles.avatarText, { color: colors.primaryFg }]}>
                 {(user?.name || 'O').charAt(0).toUpperCase()}
               </Text>
             </TouchableOpacity>
           </View>
         </View>
 
+        <View style={styles.greetingBlock}>
+          <Text style={[styles.userName, { color: colors.text }]} numberOfLines={1}>
+            Hi, {user?.name?.split(' ')[0] || 'Operator'}
+          </Text>
+          <Text style={[styles.scope, { color: colors.textMuted }]} numberOfLines={1}>
+            {getUserScopeSubtitle(user)}
+          </Text>
+        </View>
+
         <SyncStatusBanner onPress={() => navigation.navigate('Settings')} />
+        <SubscriptionNoticeBanner user={user} onPress={() => navigation.navigate('Settings')} />
+
+        <HeroBanner
+          eyebrow="OPERATIONS"
+          title="Multi-Portal Sync"
+          subtitle="Web, Desktop & Mobile synced to one workspace."
+          actionLabel="+ New"
+          onAction={() => navigation.navigate('NewDocument')}
+        />
 
         {isExpired ? (
           <Card style={[styles.expiredBanner, { backgroundColor: colors.dangerSoft, borderColor: colors.danger }]}>
@@ -227,6 +245,10 @@ export function DashboardScreen({ navigation }: any) {
           />
         </View>
 
+        {/* Analytics Charts */}
+        <SectionHeader title="Analytics Overview" />
+        <DashboardAnalytics docs={docs} />
+
         {/* Quick Actions */}
         <SectionHeader
           title="Quick Actions"
@@ -238,15 +260,13 @@ export function DashboardScreen({ navigation }: any) {
             <TouchableOpacity
               key={qa.label}
               onPress={qa.onPress}
-              activeOpacity={0.8}
+              activeOpacity={0.7}
               style={[
                 styles.quickItem,
                 { backgroundColor: colors.card, borderColor: colors.border },
               ]}
             >
-              <View style={[styles.quickIcon, { backgroundColor: qa.bg }]}>
-                <Ionicons name={qa.icon} size={20} color={qa.color} />
-              </View>
+              <Ionicons name={qa.icon} size={18} color={colors.text} />
               <Text style={[styles.quickLabel, { color: colors.text }]} numberOfLines={1}>
                 {qa.label}
               </Text>
@@ -329,6 +349,7 @@ export function DashboardScreen({ navigation }: any) {
             Last portal sync: {new Date(lastSyncedAt).toLocaleString()}
           </Text>
         ) : null}
+        </ResponsiveContainer>
       </ScrollView>
     </SafeAreaView>
   );
@@ -337,36 +358,38 @@ export function DashboardScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { padding: 16, paddingBottom: 32 },
+  topBrandBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  greetingBlock: { marginBottom: 12 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 14, gap: 10 },
-  greeting: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.7 },
-  userName: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
-  scope: { fontSize: 12, marginTop: 2 },
+  greeting: { fontFamily: FONTS.bold, fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.8 },
+  userName: { fontFamily: FONTS.extrabold, fontSize: 22, letterSpacing: -0.5 },
+  scope: { fontFamily: FONTS.regular, fontSize: 12, marginTop: 1 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  iconBtn: { width: 38, height: 38, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  avatar: { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#fff', fontSize: 15, fontWeight: '800' },
-  expiredBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
-  kpiRow: { flexDirection: 'row', gap: 10 },
-  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  iconBtn: { width: 34, height: 34, borderRadius: RADII.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 34, height: 34, borderRadius: RADII.md, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontFamily: FONTS.bold, color: '#fff', fontSize: 14 },
+  expiredBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  kpiRow: { flexDirection: 'row', gap: 8 },
+  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   quickItem: {
-    width: '31%',
-    borderRadius: 14,
+    width: '31.5%',
+    borderRadius: RADII.md,
     borderWidth: 1,
-    paddingVertical: 14,
-    paddingHorizontal: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 6,
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
-  quickIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  quickLabel: { fontSize: 11, fontWeight: '700', textAlign: 'center' },
-  adminCard: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
-  adminIcon: { width: 40, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  adminTitle: { fontSize: 14, fontWeight: '700' },
-  adminSub: { fontSize: 11, marginTop: 2 },
-  docRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
-  docIcon: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  quickIcon: { width: 36, height: 36, borderRadius: RADII.sm, alignItems: 'center', justifyContent: 'center' },
+  quickLabel: { fontFamily: FONTS.semibold, fontSize: 10.5, textAlign: 'center' },
+  adminCard: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+  adminIcon: { width: 36, height: 36, borderRadius: RADII.sm, alignItems: 'center', justifyContent: 'center' },
+  adminTitle: { fontFamily: FONTS.bold, fontSize: 13.5 },
+  adminSub: { fontFamily: FONTS.regular, fontSize: 11, marginTop: 1 },
+  docRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 7 },
+  docIcon: { width: 34, height: 34, borderRadius: RADII.sm, alignItems: 'center', justifyContent: 'center' },
   docTopLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  docNum: { fontSize: 14, fontWeight: '700', flexShrink: 1 },
-  docMeta: { fontSize: 11, marginTop: 2 },
-  lastSync: { fontSize: 11, textAlign: 'center', marginTop: 16 },
+  docNum: { fontFamily: FONTS.bold, fontSize: 13.5, flexShrink: 1 },
+  docMeta: { fontFamily: FONTS.regular, fontSize: 11, marginTop: 2 },
+  lastSync: { fontFamily: FONTS.medium, fontSize: 10.5, textAlign: 'center', marginTop: 14 },
 });

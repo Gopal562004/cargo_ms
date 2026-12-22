@@ -59,8 +59,9 @@ export function NewDocumentScreen({ navigation }: any) {
         {CATEGORY_ORDER.map((catId) => {
           const cat = DOCUMENT_CATEGORIES[catId];
           const types = Object.entries(DOCUMENT_TYPES).filter(
-            ([, meta]) => meta.category === catId
+            ([typeKey, meta]) => meta.category === catId && isDocumentTypeAllowed(user, typeKey)
           );
+          if (types.length === 0) return null;
 
           return (
             <View key={catId} style={styles.section}>
@@ -71,7 +72,7 @@ export function NewDocumentScreen({ navigation }: any) {
 
               <View style={styles.grid}>
                 {types.map(([typeKey, meta]) => {
-                  const allowed = !expired && isDocumentTypeAllowed(user, typeKey);
+                  const allowed = !expired;
                   return (
                     <Card
                       key={typeKey}
@@ -113,10 +114,10 @@ const styles = StyleSheet.create({
   section: { marginBottom: 18 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   sectionTitle: { fontSize: 15, fontWeight: '800' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  typeCard: { width: '48.2%', padding: 12 },
-  typeTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  typeIcon: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  typeCard: { width: '48.5%', padding: 11 },
+  typeTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 },
+  typeIcon: { width: 32, height: 32, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   typeName: { fontSize: 13, fontWeight: '700', lineHeight: 17 },
   typeDesc: { fontSize: 11, marginTop: 3, lineHeight: 15 },
 });

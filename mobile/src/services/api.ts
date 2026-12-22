@@ -43,7 +43,13 @@ export async function loadSavedApiUrl(): Promise<string> {
   try {
     const saved = await AsyncStorage.getItem(STORAGE_KEYS.API_URL);
     if (saved) {
-      currentApiBaseUrl = normalizeApiUrl(saved);
+      // Auto-migrate legacy Render hostname to the live deployed backend
+      if (saved.includes('cargohub-api.onrender.com')) {
+        currentApiBaseUrl = DEFAULT_API_URL;
+        await AsyncStorage.setItem(STORAGE_KEYS.API_URL, DEFAULT_API_URL);
+      } else {
+        currentApiBaseUrl = normalizeApiUrl(saved);
+      }
     }
   } catch {}
   return currentApiBaseUrl;
