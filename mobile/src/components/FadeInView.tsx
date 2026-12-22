@@ -1,9 +1,11 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleProp, ViewStyle } from 'react-native';
+import { Animated, Easing, Platform, StyleProp, ViewStyle } from 'react-native';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 /**
- * Lightweight, fast entrance transition wrapper (useNativeDriver: true).
- * Gives screens and sections a crisp native-feeling glide-in without slowing interaction.
+ * Lightweight, fast entrance transition wrapper.
+ * Gives screens and sections a crisp glide-in without warnings on Web or Android.
  */
 export function FadeInView({
   children,
@@ -28,14 +30,14 @@ export function FadeInView({
         duration,
         delay,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: USE_NATIVE_DRIVER,
       }),
       Animated.timing(translateY, {
         toValue: 0,
         duration,
         delay,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: USE_NATIVE_DRIVER,
       }),
     ]).start();
   }, [delay, duration, opacity, translateY]);

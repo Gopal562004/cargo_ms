@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -14,9 +13,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../../store/themeStore';
 import { useAuthStore } from '../../store/authStore';
-import { useSyncStore } from '../../store/syncStore';
-import { PORTAL_PRESETS } from '../../constants/cargo';
-import { testPortalConnection } from '../../services/syncService';
 import { BrandLogo } from '../../components/BrandLogo';
 import { FadeInView } from '../../components/FadeInView';
 import { Button, Card, Input, ResponsiveContainer } from '../../components/ui';
@@ -26,7 +22,6 @@ import { FONTS } from '../../theme/typography';
 export function LoginScreen({ navigation }: any) {
   const { colors, mode, toggleTheme } = useThemeStore();
   const { login } = useAuthStore();
-  const { portalUrl, updatePortalUrl } = useSyncStore();
 
   const [authMode, setAuthMode] = useState<'credentials' | 'license'>('credentials');
   const [identifier, setIdentifier] = useState('');
@@ -35,12 +30,6 @@ export function LoginScreen({ navigation }: any) {
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  // Portal modal
-  const [portalModal, setPortalModal] = useState(false);
-  const [customUrl, setCustomUrl] = useState(portalUrl);
-  const [testingUrl, setTestingUrl] = useState(false);
-  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   const handleLogin = async () => {
     setError('');
@@ -65,25 +54,6 @@ export function LoginScreen({ navigation }: any) {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleTestAndSaveUrl = async (targetUrl: string) => {
-    setTestingUrl(true);
-    setTestResult(null);
-    const res = await testPortalConnection(targetUrl);
-    setTestResult({ ok: res.ok, message: res.message });
-    setTestingUrl(false);
-    if (res.ok) {
-      const saved = await updatePortalUrl(targetUrl);
-      setCustomUrl(saved);
-    }
-  };
-
-  const handleForceSaveUrl = async () => {
-    const saved = await updatePortalUrl(customUrl);
-    setCustomUrl(saved);
-    setPortalModal(false);
-    Alert.alert('Portal Updated', `Active sync portal set to:\n${saved}`);
   };
 
   return (
@@ -116,32 +86,6 @@ export function LoginScreen({ navigation }: any) {
               CargoHub multi-portal workspace — Air Waybills, Sea B/L, EDI & Tax Invoices.
             </Text>
           </View>
-
-          {/* Portal Selector Pill */}
-          <TouchableOpacity
-            onPress={() => {
-              setCustomUrl(portalUrl);
-              setTestResult(null);
-              setPortalModal(true);
-            }}
-            style={[styles.portalPill, { backgroundColor: colors.card, borderColor: colors.border }]}
-          >
-            <View style={styles.portalPillLeft}>
-              <Ionicons name="cloud-done-outline" size={16} color={colors.primaryText} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.portalPillLabel, { color: colors.textMuted }]}>
-                  SYNC PORTAL
-                </Text>
-                <Text
-                  style={[styles.portalPillUrl, { color: colors.text }]}
-                  numberOfLines={1}
-                >
-                  {portalUrl}
-                </Text>
-              </View>
-            </View>
-            <Text style={[styles.changeLink, { color: colors.primaryText }]}>Change</Text>
-          </TouchableOpacity>
 
           <Card style={styles.formCard}>
             {/* Mode Switch */}
@@ -255,103 +199,6 @@ export function LoginScreen({ navigation }: any) {
           </ResponsiveContainer>
         </ScrollView>
       </KeyboardAvoidingView>
-
-      {/* Portal Switcher Modal */}
-      <Modal visible={portalModal} animationType="slide" transparent>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>Configure Sync Portal</Text>
-              <TouchableOpacity onPress={() => setPortalModal(false)}>
-                <Ionicons name="close" size={22} color={colors.textMuted} />
-              </TouchableOpacity>
-            </View>
-
-            <Text style={[styles.modalSub, { color: colors.textMuted }]}>
-              Choose a CargoMS backend portal to synchronize Web, Desktop, and Mobile.
-            </Text>
-
-            {PORTAL_PRESETS.map((preset) => {
-              const selected = customUrl.trim() === preset.url;
-              return (
-                <TouchableOpacity
-                  key={preset.id}
-                  onPress={() => {
-                    setCustomUrl(preset.url);
-                    setTestResult(null);
-                  }}
-                  style={[
-                    styles.presetCard,
-                    {
-                      backgroundColor: selected ? colors.primarySoft : colors.bgSecondary,
-                      borderColor: selected ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.presetLabel, { color: colors.text }]}>{preset.label}</Text>
-                  <Text style={[styles.presetUrl, { color: colors.primaryText }]}>{preset.url}</Text>
-                  <Text style={[styles.presetDesc, { color: colors.textMuted }]}>{preset.description}</Text>
-                </TouchableOpacity>
-              );
-            })}
-
-            <Input
-              label="Custom Portal API URL"
-              placeholder="http://192.168.1.50:5000/api"
-              autoCapitalize="none"
-              autoCorrect={false}
-              value={customUrl}
-              onChangeText={(v) => {
-                setCustomUrl(v);
-                setTestResult(null);
-              }}
-              containerStyle={{ marginTop: 8 }}
-            />
-
-            {testResult ? (
-              <View
-                style={[
-                  styles.testBox,
-                  { backgroundColor: testResult.ok ? colors.successSoft : colors.dangerSoft },
-                ]}
-              >
-                <Ionicons
-                  name={testResult.ok ? 'checkmark-circle' : 'close-circle'}
-                  size={16}
-                  color={testResult.ok ? colors.success : colors.danger}
-                />
-                <Text
-                  style={{
-                    color: testResult.ok ? colors.success : colors.danger,
-                    fontSize: 12,
-                    fontWeight: '600',
-                    flex: 1,
-                  }}
-                >
-                  {testResult.message}
-                </Text>
-              </View>
-            ) : null}
-
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-              <Button
-                title="Test"
-                variant="secondary"
-                icon="pulse-outline"
-                loading={testingUrl}
-                onPress={() => handleTestAndSaveUrl(customUrl)}
-                style={{ flex: 1 }}
-              />
-              <Button
-                title="Save Portal"
-                icon="checkmark-outline"
-                onPress={handleForceSaveUrl}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }

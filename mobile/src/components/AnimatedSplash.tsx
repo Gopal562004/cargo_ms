@@ -1,10 +1,11 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { useThemeStore } from '../store/themeStore';
 import { RADII } from '../theme/colors';
 import { FONTS } from '../theme/typography';
 
 const LOGO_IMAGE = require('../../assets/icon.png');
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 export function AnimatedSplash({
   ready = true,
@@ -21,69 +22,85 @@ export function AnimatedSplash({
   const textOpacity = useRef(new Animated.Value(0)).current;
   const barWidth = useRef(new Animated.Value(0)).current;
   const screenOpacity = useRef(new Animated.Value(1)).current;
-  const introDone = useRef(false);
-  const finished = useRef(false);
+
+  const readyRef = useRef(ready);
+  const introDoneRef = useRef(false);
+  const exitingRef = useRef(false);
+  const onFinishRef = useRef(onFinish);
+
+  useEffect(() => {
+    readyRef.current = ready;
+    if (ready && introDoneRef.current) {
+      runExit();
+    }
+  }, [ready]);
+
+  useEffect(() => {
+    onFinishRef.current = onFinish;
+  }, [onFinish]);
 
   const runExit = () => {
-    if (finished.current) return;
-    finished.current = true;
+    if (exitingRef.current) return;
+    exitingRef.current = true;
     Animated.timing(screenOpacity, {
       toValue: 0,
-      duration: 240,
+      duration: 220,
       easing: Easing.in(Easing.cubic),
-      useNativeDriver: true,
-    }).start(() => onFinish());
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start(() => onFinishRef.current());
   };
 
   useEffect(() => {
+    // Hard safety fallback so splash can never get stuck on any device
+    const safetyTimer = setTimeout(() => {
+      runExit();
+    }, 2200);
+
     Animated.sequence([
-      // 1. Software icon pop-in
       Animated.parallel([
         Animated.timing(logoOpacity, {
           toValue: 1,
-          duration: 300,
+          duration: 280,
           easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
+          useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.spring(logoScale, {
           toValue: 1,
           friction: 6,
           tension: 70,
-          useNativeDriver: true,
+          useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ]),
-      // 2. Wordmark slide-up + progress bar
       Animated.parallel([
         Animated.timing(textOpacity, {
           toValue: 1,
-          duration: 280,
+          duration: 260,
           easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
+          useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(textTranslate, {
           toValue: 0,
-          duration: 280,
+          duration: 260,
           easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
+          useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(barWidth, {
           toValue: 1,
-          duration: 700,
+          duration: 620,
           easing: Easing.inOut(Easing.cubic),
           useNativeDriver: false,
         }),
       ]),
     ]).start(() => {
-      introDone.current = true;
-      if (ready) runExit();
+      introDoneRef.current = true;
+      if (readyRef.current) {
+        clearTimeout(safetyTimer);
+        runExit();
+      }
     });
-  }, []);
 
-  useEffect(() => {
-    if (ready && introDone.current) {
-      runExit();
-    }
-  }, [ready]);
+    return () => clearTimeout(safetyTimer);
+  }, []);
 
   const progressWidth = barWidth.interpolate({
     inputRange: [0, 1],

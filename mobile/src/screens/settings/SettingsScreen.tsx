@@ -15,7 +15,7 @@ import { useThemeStore } from '../../store/themeStore';
 import { useAuthStore } from '../../store/authStore';
 import { useSyncStore } from '../../store/syncStore';
 import { STORAGE_KEYS } from '../../services/api';
-import { PORTAL_PRESETS, formatShortDate } from '../../constants/cargo';
+import { formatShortDate } from '../../constants/cargo';
 import { clearSyncQueue } from '../../services/syncService';
 import { Badge, Button, Card, Input, ResponsiveContainer } from '../../components/ui';
 import { ConfirmModal } from '../../components/ConfirmModal';
@@ -27,20 +27,15 @@ export function SettingsScreen({ navigation }: any) {
   const { colors, mode, toggleTheme } = useThemeStore();
   const { user, logout, updateProfile, syncWithCloud } = useAuthStore();
   const {
-    portalUrl,
     isOnline,
     isSyncing,
     pendingCount,
     lastSyncedAt,
     latencyMs,
-    updatePortalUrl,
-    checkConnection,
     syncAllPortals,
     refreshPendingCount,
   } = useSyncStore();
 
-  const [urlInput, setUrlInput] = useState(portalUrl);
-  const [testing, setTesting] = useState(false);
   const [showProfileEdit, setShowProfileEdit] = useState(false);
   const [confirmState, setConfirmState] = useState<{
     title: string;
@@ -55,14 +50,6 @@ export function SettingsScreen({ navigation }: any) {
   const [company, setCompany] = useState(user?.company || '');
   const [department, setDepartment] = useState(user?.department || '');
   const [savingProfile, setSavingProfile] = useState(false);
-
-  const handleTest = async () => {
-    await updatePortalUrl(urlInput);
-    setTesting(true);
-    const res = await checkConnection();
-    setTesting(false);
-    Alert.alert(res.ok ? 'Portal Connected' : 'Connection Failed', res.message);
-  };
 
   const handleFullSync = async () => {
     const res = await syncAllPortals();
@@ -227,72 +214,30 @@ export function SettingsScreen({ navigation }: any) {
             ) : null}
           </Card>
 
-          {/* Portal Sync Center */}
+          {/* Cloud Sync Status */}
           <Card style={styles.section}>
             <View style={styles.sectionHead}>
               <View style={styles.headLeft}>
                 <Ionicons name="cloud-done-outline" size={16} color={colors.primaryText} />
-                <Text style={[styles.cardTitle, { color: colors.text }]}>Portal Sync Center</Text>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>Live Cloud Sync</Text>
               </View>
               <Badge
-                label={isOnline ? (latencyMs ? `${latencyMs}ms` : 'Online') : 'Offline'}
+                label={isOnline ? (latencyMs ? `Online · ${latencyMs}ms` : 'Online') : 'Offline'}
                 tone={isOnline ? 'success' : 'warning'}
               />
             </View>
 
-            {PORTAL_PRESETS.map((preset) => {
-              const active = urlInput.trim() === preset.url;
-              return (
-                <TouchableOpacity
-                  key={preset.id}
-                  onPress={() => setUrlInput(preset.url)}
-                  style={[
-                    styles.preset,
-                    {
-                      backgroundColor: active ? colors.primarySoft : colors.bgSecondary,
-                      borderColor: active ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <View style={styles.presetTop}>
-                    <Text style={[styles.presetLabel, { color: colors.text }]}>{preset.label}</Text>
-                    {active ? <Ionicons name="checkmark-circle" size={15} color={colors.primary} /> : null}
-                  </View>
-                  <Text style={[styles.presetUrl, { color: colors.primaryText }]} numberOfLines={1}>
-                    {preset.url}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+            <Text style={{ color: colors.textMuted, fontSize: 12, fontFamily: FONTS.regular, marginBottom: 10 }}>
+              Connected directly to CargoHub Cloud Portal. All documents, invoices, contacts & templates stay synced automatically.
+            </Text>
 
-            <Input
-              label="Active Portal URL"
-              value={urlInput}
-              onChangeText={setUrlInput}
-              autoCapitalize="none"
-              autoCorrect={false}
-              containerStyle={{ marginTop: 6 }}
+            <Button
+              title={isSyncing ? 'Syncing…' : 'Sync Now'}
+              icon="sync-outline"
+              compact
+              loading={isSyncing}
+              onPress={handleFullSync}
             />
-
-            <View style={styles.btnRow}>
-              <Button
-                title="Test & Save"
-                icon="pulse-outline"
-                variant="secondary"
-                compact
-                loading={testing}
-                onPress={handleTest}
-                style={{ flex: 1 }}
-              />
-              <Button
-                title="Sync All Now"
-                icon="sync-outline"
-                compact
-                loading={isSyncing}
-                onPress={handleFullSync}
-                style={{ flex: 1 }}
-              />
-            </View>
 
             <View style={[styles.queueRow, { borderTopColor: colors.border }]}>
               <View>
@@ -300,7 +245,7 @@ export function SettingsScreen({ navigation }: any) {
                   Offline Queue: {pendingCount} pending
                 </Text>
                 <Text style={{ color: colors.textMuted, fontSize: 11, fontFamily: FONTS.regular }}>
-                  Last synced: {lastSyncedAt ? new Date(lastSyncedAt).toLocaleString() : 'Never'}
+                  Last synced: {lastSyncedAt ? new Date(lastSyncedAt).toLocaleString() : 'Just now'}
                 </Text>
               </View>
               {pendingCount > 0 ? (
