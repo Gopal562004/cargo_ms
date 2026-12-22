@@ -17,8 +17,8 @@ import { useSyncStore } from './src/store/syncStore';
 
 export default function App() {
   const { mode, loadTheme } = useThemeStore();
-  const { checkAuth } = useAuthStore();
-  const { initSync } = useSyncStore();
+  const { isAuthenticated, checkAuth } = useAuthStore();
+  const { initSync, syncAllPortals } = useSyncStore();
   const [showSplash, setShowSplash] = useState(true);
 
   const [fontsLoaded] = useFonts({
@@ -37,15 +37,23 @@ export default function App() {
     })();
   }, [loadTheme, initSync, checkAuth]);
 
-  if (!fontsLoaded) {
-    return null;
-  }
+  // Immediately pull all live docs, contacts, templates & subscription when signed in
+  useEffect(() => {
+    if (isAuthenticated) {
+      syncAllPortals().catch(() => {});
+    }
+  }, [isAuthenticated, syncAllPortals]);
 
   return (
     <SafeAreaProvider>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
-      <RootNavigator />
-      {showSplash ? <AnimatedSplash onFinish={() => setShowSplash(false)} /> : null}
+      {fontsLoaded ? <RootNavigator /> : null}
+      {showSplash ? (
+        <AnimatedSplash
+          ready={fontsLoaded}
+          onFinish={() => setShowSplash(false)}
+        />
+      ) : null}
     </SafeAreaProvider>
   );
 }

@@ -19,6 +19,7 @@ import { PORTAL_PRESETS, formatShortDate } from '../../constants/cargo';
 import { clearSyncQueue } from '../../services/syncService';
 import { Badge, Button, Card, Input, ResponsiveContainer } from '../../components/ui';
 import { ConfirmModal } from '../../components/ConfirmModal';
+import { FadeInView } from '../../components/FadeInView';
 import { RADII } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 
@@ -142,6 +143,7 @@ export function SettingsScreen({ navigation }: any) {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <ResponsiveContainer>
+          <FadeInView>
           <View style={styles.topHeader}>
             <Text style={[styles.pageTitle, { color: colors.text }]}>Settings</Text>
             <Text style={[styles.pageSub, { color: colors.textMuted }]}>
@@ -374,6 +376,7 @@ export function SettingsScreen({ navigation }: any) {
             variant="danger"
             onPress={handleLogout}
           />
+          </FadeInView>
         </ResponsiveContainer>
       </ScrollView>
 

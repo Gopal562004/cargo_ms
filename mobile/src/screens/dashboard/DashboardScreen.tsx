@@ -39,6 +39,7 @@ import {
 } from '../../components/ui';
 import { DashboardAnalytics } from '../../components/DashboardAnalytics';
 import { BrandLogo } from '../../components/BrandLogo';
+import { FadeInView } from '../../components/FadeInView';
 import { RADII } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 
@@ -146,6 +147,7 @@ export function DashboardScreen({ navigation }: any) {
         }
       >
         <ResponsiveContainer>
+        <FadeInView>
         {/* Top Brand Bar + Greeting */}
         <View style={styles.topBrandBar}>
           <View style={{ flex: 1, marginRight: 12 }}>
@@ -349,6 +351,7 @@ export function DashboardScreen({ navigation }: any) {
             Last portal sync: {new Date(lastSyncedAt).toLocaleString()}
           </Text>
         ) : null}
+        </FadeInView>
         </ResponsiveContainer>
       </ScrollView>
     </SafeAreaView>

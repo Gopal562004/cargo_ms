@@ -31,6 +31,7 @@ import {
   ResponsiveContainer,
   SubscriptionNoticeBanner,
 } from '../../components/ui';
+import { FadeInView } from '../../components/FadeInView';
 import { RADII } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 
@@ -349,6 +350,7 @@ export function TemplatesPartiesScreen({ navigation }: any) {
         }
       >
         <ResponsiveContainer>
+          <FadeInView>
           <SubscriptionNoticeBanner user={user} onPress={() => navigation.navigate('Settings')} />
 
           <View style={styles.headerRow}>
@@ -656,6 +658,7 @@ export function TemplatesPartiesScreen({ navigation }: any) {
               <Button title="Save Series Settings" icon="save-outline" onPress={handleSaveSeries} />
             </Card>
           ) : null}
+          </FadeInView>
         </ResponsiveContainer>
       </ScrollView>
 

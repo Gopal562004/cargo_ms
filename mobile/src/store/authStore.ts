@@ -117,7 +117,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
           set({ user, accessToken: token, isAuthenticated: true, isLoading: false });
         }
       } catch {
-        // Keep cached offline session active
+        // Keep cached offline session active only when unreachable
         set({ isLoading: false });
       }
     },

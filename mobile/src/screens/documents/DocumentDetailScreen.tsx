@@ -48,6 +48,7 @@ import {
 } from '../../components/ui';
 import { DocumentSheetViewer } from '../../components/DocumentSheetViewer';
 import { ConfirmModal } from '../../components/ConfirmModal';
+import { FadeInView } from '../../components/FadeInView';
 import { FONTS } from '../../theme/typography';
 
 export function DocumentDetailScreen({ navigation, route }: any) {
@@ -386,7 +387,7 @@ export function DocumentDetailScreen({ navigation, route }: any) {
           <ResponsiveContainer>
           {!isEditing ? (
             /* ─── READ-ONLY ACTUAL TEMPLATE VIEWER ─── */
-            <>
+            <FadeInView>
               <View style={styles.modeBar}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Ionicons name="eye-outline" size={16} color={colors.primaryText} />
@@ -532,10 +533,10 @@ export function DocumentDetailScreen({ navigation, route }: any) {
                   ))}
                 </Card>
               ) : null}
-            </>
+            </FadeInView>
           ) : (
             /* ─── SEPARATE EDIT / INPUT FORM SECTION ─── */
-            <>
+            <FadeInView>
               <View style={[styles.editBanner, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}>
                 <TouchableOpacity
                   onPress={() => setIsEditing(false)}
@@ -919,7 +920,7 @@ export function DocumentDetailScreen({ navigation, route }: any) {
             onPress={() => setIsEditing(false)}
             style={{ marginBottom: 14 }}
           />
-            </>
+            </FadeInView>
           )}
           </ResponsiveContainer>
         </ScrollView>

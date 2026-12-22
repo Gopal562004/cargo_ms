@@ -106,8 +106,8 @@ export function RootNavigator() {
       {isAuthenticated ? (
         <RootStack.Navigator
           screenOptions={{
-            animation: 'fade_from_bottom',
-            animationDuration: 140,
+            animation: 'slide_from_right',
+            animationDuration: 190,
             headerStyle: { backgroundColor: colors.card },
             headerTintColor: colors.text,
             headerTitleStyle: { fontFamily: FONTS.bold, fontSize: 15 },

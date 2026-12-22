@@ -18,6 +18,7 @@ import { useSyncStore } from '../../store/syncStore';
 import { PORTAL_PRESETS } from '../../constants/cargo';
 import { testPortalConnection } from '../../services/syncService';
 import { BrandLogo } from '../../components/BrandLogo';
+import { FadeInView } from '../../components/FadeInView';
 import { Button, Card, Input, ResponsiveContainer } from '../../components/ui';
 import { RADII } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
@@ -93,6 +94,7 @@ export function LoginScreen({ navigation }: any) {
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <ResponsiveContainer>
+          <FadeInView>
           {/* Top Bar */}
           <View style={styles.topRow}>
             <BrandLogo size="sm" subtitle="Mobile Suite" />
@@ -249,6 +251,7 @@ export function LoginScreen({ navigation }: any) {
           <Text style={[styles.footerNote, { color: colors.textMuted }]}>
             All documents, invoices, contacts, templates & subscriptions sync seamlessly with CargoMS Web & Desktop.
           </Text>
+          </FadeInView>
           </ResponsiveContainer>
         </ScrollView>
       </KeyboardAvoidingView>

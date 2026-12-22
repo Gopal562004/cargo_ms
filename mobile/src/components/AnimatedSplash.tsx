@@ -6,65 +6,84 @@ import { FONTS } from '../theme/typography';
 
 const LOGO_IMAGE = require('../../assets/icon.png');
 
-export function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
+export function AnimatedSplash({
+  ready = true,
+  onFinish,
+}: {
+  ready?: boolean;
+  onFinish: () => void;
+}) {
   const { colors } = useThemeStore();
 
-  const logoScale = useRef(new Animated.Value(0.76)).current;
+  const logoScale = useRef(new Animated.Value(0.68)).current;
   const logoOpacity = useRef(new Animated.Value(0)).current;
   const textTranslate = useRef(new Animated.Value(12)).current;
   const textOpacity = useRef(new Animated.Value(0)).current;
   const barWidth = useRef(new Animated.Value(0)).current;
   const screenOpacity = useRef(new Animated.Value(1)).current;
+  const introDone = useRef(false);
+  const finished = useRef(false);
+
+  const runExit = () => {
+    if (finished.current) return;
+    finished.current = true;
+    Animated.timing(screenOpacity, {
+      toValue: 0,
+      duration: 240,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => onFinish());
+  };
 
   useEffect(() => {
     Animated.sequence([
-      // 1. Logo pop-in
+      // 1. Software icon pop-in
       Animated.parallel([
         Animated.timing(logoOpacity, {
           toValue: 1,
-          duration: 280,
+          duration: 300,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.spring(logoScale, {
           toValue: 1,
-          friction: 7,
-          tension: 75,
+          friction: 6,
+          tension: 70,
           useNativeDriver: true,
         }),
       ]),
-      // 2. Wordmark slide-up + progress bar fill
+      // 2. Wordmark slide-up + progress bar
       Animated.parallel([
         Animated.timing(textOpacity, {
           toValue: 1,
-          duration: 260,
+          duration: 280,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.timing(textTranslate, {
           toValue: 0,
-          duration: 260,
+          duration: 280,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.timing(barWidth, {
           toValue: 1,
-          duration: 620,
+          duration: 700,
           easing: Easing.inOut(Easing.cubic),
           useNativeDriver: false,
         }),
       ]),
-      // 3. Smooth fade out
-      Animated.timing(screenOpacity, {
-        toValue: 0,
-        duration: 220,
-        easing: Easing.in(Easing.cubic),
-        useNativeDriver: true,
-      }),
     ]).start(() => {
-      onFinish();
+      introDone.current = true;
+      if (ready) runExit();
     });
-  }, [barWidth, logoOpacity, logoScale, onFinish, screenOpacity, textOpacity, textTranslate]);
+  }, []);
+
+  useEffect(() => {
+    if (ready && introDone.current) {
+      runExit();
+    }
+  }, [ready]);
 
   const progressWidth = barWidth.interpolate({
     inputRange: [0, 1],
