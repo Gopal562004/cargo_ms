@@ -9,7 +9,7 @@
     },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "scheme": "cargoms",
     "ios": {
       "supportsTablet": true,
