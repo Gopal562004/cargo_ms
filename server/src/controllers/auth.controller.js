@@ -45,10 +45,13 @@ export async function login(req, res, next) {
     // Set refresh token as httpOnly cookie (30 days)
     res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS);
 
+    const isMobile = req.headers['x-client-platform'] === 'mobile';
     res.json({
       success: true,
       message: 'Login successful',
-      data: { user, accessToken },
+      data: isMobile
+        ? { user, accessToken, refreshToken }
+        : { user, accessToken },
     });
   } catch (error) {
     next(error);
@@ -128,9 +131,12 @@ export async function refresh(req, res, next) {
     // Update cookie (30 days)
     res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS);
 
+    const isMobile = req.headers['x-client-platform'] === 'mobile';
     res.json({
       success: true,
-      data: { user, accessToken },
+      data: isMobile
+        ? { user, accessToken, refreshToken }
+        : { user, accessToken },
     });
   } catch (error) {
     next(error);
