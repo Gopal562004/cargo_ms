@@ -13,6 +13,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useThemeStore } from '../../store/themeStore';
 import { useAuthStore } from '../../store/authStore';
 import { useSyncStore } from '../../store/syncStore';
+import { usePrivacyStore } from '../../store/privacyStore';
+import { maskCurrency } from '../../utils/masking';
 import { getAllDocuments } from '../../services/documentService';
 import { DocumentRecord } from '../../types';
 import {
@@ -47,6 +49,7 @@ export function DashboardScreen({ navigation }: any) {
   const { colors, mode, toggleTheme } = useThemeStore();
   const { user } = useAuthStore();
   const { syncAllPortals, lastSyncedAt } = useSyncStore();
+  const { maskEnabled, toggleMask } = usePrivacyStore();
 
   const [docs, setDocs] = useState<DocumentRecord[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -155,6 +158,16 @@ export function DashboardScreen({ navigation }: any) {
           </View>
           <View style={styles.headerActions}>
             <TouchableOpacity
+              onPress={toggleMask}
+              style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+            >
+              <Ionicons
+                name={maskEnabled ? 'eye-off-outline' : 'eye-outline'}
+                size={17}
+                color={maskEnabled ? colors.primaryText : colors.textSecondary}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
               onPress={toggleTheme}
               style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
             >
@@ -221,7 +234,7 @@ export function DashboardScreen({ navigation }: any) {
           />
           <StatCard
             label="Sales Revenue"
-            value={formatCurrency(salesTotal).replace('.00', '')}
+            value={maskEnabled ? maskCurrency(salesTotal) : formatCurrency(salesTotal).replace('.00', '')}
             subValue={`${salesInvoices.length} invoice(s)`}
             icon="cash"
             tone="success"

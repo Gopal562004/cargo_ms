@@ -15,6 +15,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../store/themeStore';
 import { useSyncStore } from '../store/syncStore';
+import { usePrivacyStore } from '../store/privacyStore';
+import { maskLicenseKey } from '../utils/masking';
 import { getStatusColorKey } from '../constants/cargo';
 import { RADII } from '../theme/colors';
 import { FONTS } from '../theme/typography';
@@ -39,6 +41,7 @@ export function Card({
   onPress?: () => void;
 }) {
   const { colors } = useThemeStore();
+  const { maskEnabled } = usePrivacyStore();
   const baseStyle = [
     styles.card,
     {
@@ -80,6 +83,7 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useThemeStore();
+  const { maskEnabled } = usePrivacyStore();
   let bg = colors.primary;
   let fg = colors.primaryFg;
   let borderColor = 'transparent';
@@ -145,6 +149,7 @@ export function Input({
   containerStyle?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useThemeStore();
+  const { maskEnabled } = usePrivacyStore();
   return (
     <View style={[styles.inputWrap, containerStyle]}>
       {label ? (
@@ -186,6 +191,7 @@ export function Badge({
   tone?: BadgeTone;
 }) {
   const { colors } = useThemeStore();
+  const { maskEnabled } = usePrivacyStore();
   const map: Record<BadgeTone, { bg: string; fg: string }> = {
     primary: { bg: colors.primarySoft, fg: colors.primaryText },
     success: { bg: colors.successSoft, fg: colors.success },
@@ -223,6 +229,7 @@ export function StatCard({
   onPress?: () => void;
 }) {
   const { colors } = useThemeStore();
+  const { maskEnabled } = usePrivacyStore();
 
   return (
     <Card onPress={onPress} style={styles.statCard}>
@@ -251,6 +258,7 @@ export function SectionHeader({
   onAction?: () => void;
 }) {
   const { colors } = useThemeStore();
+  const { maskEnabled } = usePrivacyStore();
   return (
     <View style={[styles.sectionHeader, { borderBottomColor: colors.border }]}>
       <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>{title}</Text>
@@ -277,6 +285,7 @@ export function EmptyState({
   onAction?: () => void;
 }) {
   const { colors } = useThemeStore();
+  const { maskEnabled } = usePrivacyStore();
   return (
     <View style={styles.emptyWrap}>
       <Ionicons name={icon} size={26} color={colors.textMuted} />
@@ -293,6 +302,7 @@ export function EmptyState({
 
 export function SyncStatusBanner({ onPress }: { onPress?: () => void }) {
   const { colors } = useThemeStore();
+  const { maskEnabled } = usePrivacyStore();
   const { isOnline, isSyncing, pendingCount, latencyMs, syncAllPortals } = useSyncStore();
 
   const handlePress = () => {
@@ -356,6 +366,7 @@ export function HeroBanner({
   icon?: keyof typeof Ionicons.glyphMap;
 }) {
   const { colors } = useThemeStore();
+  const { maskEnabled } = usePrivacyStore();
   return (
     <View
       style={[
@@ -392,6 +403,7 @@ export function SubscriptionNoticeBanner({
   onPress?: () => void;
 }) {
   const { colors } = useThemeStore();
+  const { maskEnabled } = usePrivacyStore();
   if (!user || user.role === 'ADMIN' || !user.subscriptionExpiresAt) return null;
 
   const exp = new Date(user.subscriptionExpiresAt);
@@ -426,7 +438,7 @@ export function SubscriptionNoticeBanner({
         </Text>
         {user.licenseKey ? (
           <Text style={{ color: fg, fontSize: 10.5, fontFamily: FONTS.medium, marginTop: 2 }}>
-            License: {user.licenseKey}
+            License: {maskLicenseKey(user.licenseKey)}
           </Text>
         ) : null}
       </View>
@@ -446,6 +458,7 @@ export function PaginationBar({
   onPageChange: (nextPage: number) => void;
 }) {
   const { colors } = useThemeStore();
+  const { maskEnabled } = usePrivacyStore();
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   if (totalItems <= pageSize) return null;
 
@@ -504,6 +517,7 @@ export function PaginationBar({
 
 export function LoadingView({ message = 'Loading...' }: { message?: string }) {
   const { colors } = useThemeStore();
+  const { maskEnabled } = usePrivacyStore();
   return (
     <View style={[styles.loadingWrap, { backgroundColor: colors.bg }]}>
       <ActivityIndicator size="small" color={colors.text} />

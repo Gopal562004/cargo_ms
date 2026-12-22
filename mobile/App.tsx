@@ -16,11 +16,13 @@ import { setupQuickActions } from './src/services/quickActionsService';
 import { useThemeStore } from './src/store/themeStore';
 import { useAuthStore } from './src/store/authStore';
 import { useSyncStore } from './src/store/syncStore';
+import { usePrivacyStore } from './src/store/privacyStore';
 
 export default function App() {
   const { mode, loadTheme } = useThemeStore();
   const { isAuthenticated, checkAuth } = useAuthStore();
   const { initSync, syncAllPortals } = useSyncStore();
+  const { loadPrivacy } = usePrivacyStore();
   const [showSplash, setShowSplash] = useState(true);
 
   const [fontsLoaded] = useFonts({
@@ -34,10 +36,11 @@ export default function App() {
   useEffect(() => {
     (async () => {
       await loadTheme();
+      await loadPrivacy();
       await initSync();
       await checkAuth();
     })();
-  }, [loadTheme, initSync, checkAuth]);
+  }, [loadTheme, loadPrivacy, initSync, checkAuth]);
 
   // Immediately pull all live docs, contacts, templates & subscription when signed in
   // Also register app-icon Quick Actions and handle widget/shortcut deep links

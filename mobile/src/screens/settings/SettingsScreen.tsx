@@ -14,6 +14,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../../store/themeStore';
 import { useAuthStore } from '../../store/authStore';
 import { useSyncStore } from '../../store/syncStore';
+import { usePrivacyStore } from '../../store/privacyStore';
+import { maskEmail, maskLicenseKey } from '../../utils/masking';
 import { STORAGE_KEYS } from '../../services/api';
 import { formatShortDate } from '../../constants/cargo';
 import { clearSyncQueue } from '../../services/syncService';
@@ -26,6 +28,7 @@ import { FONTS } from '../../theme/typography';
 export function SettingsScreen({ navigation }: any) {
   const { colors, mode, toggleTheme } = useThemeStore();
   const { user, logout, updateProfile, syncWithCloud } = useAuthStore();
+  const { maskEnabled, toggleMask } = usePrivacyStore();
   const {
     isOnline,
     isSyncing,
@@ -37,6 +40,8 @@ export function SettingsScreen({ navigation }: any) {
   } = useSyncStore();
 
   const [showProfileEdit, setShowProfileEdit] = useState(false);
+  const [revealLicense, setRevealLicense] = useState(false);
+  const [revealEmail, setRevealEmail] = useState(false);
   const [confirmState, setConfirmState] = useState<{
     title: string;
     message: string;
@@ -148,9 +153,21 @@ export function SettingsScreen({ navigation }: any) {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.userName, { color: colors.text }]}>{user?.name || 'Operator'}</Text>
-                <Text style={[styles.userEmail, { color: colors.textMuted }]}>
-                  {user?.email || user?.username || '—'}
-                </Text>
+                <TouchableOpacity
+                  onPress={() => setRevealEmail((v) => !v)}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+                >
+                  <Text style={[styles.userEmail, { color: colors.textMuted }]}>
+                    {revealEmail && !maskEnabled
+                      ? user?.email || user?.username || '—'
+                      : maskEmail(user?.email || user?.username)}
+                  </Text>
+                  <Ionicons
+                    name={revealEmail && !maskEnabled ? 'eye-off-outline' : 'eye-outline'}
+                    size={13}
+                    color={colors.textMuted}
+                  />
+                </TouchableOpacity>
               </View>
               <Badge label={user?.role || 'OPERATOR'} tone={user?.role === 'ADMIN' ? 'info' : 'primary'} />
             </View>
@@ -171,12 +188,20 @@ export function SettingsScreen({ navigation }: any) {
             </View>
 
             {user?.licenseKey ? (
-              <View style={[styles.licenseBox, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
+              <TouchableOpacity
+                onPress={() => setRevealLicense((v) => !v)}
+                style={[styles.licenseBox, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
+              >
                 <Ionicons name="key-outline" size={14} color={colors.primaryText} />
-                <Text style={[styles.licenseText, { color: colors.textSecondary }]} selectable>
-                  {user.licenseKey}
+                <Text style={[styles.licenseText, { color: colors.textSecondary, flex: 1 }]} selectable>
+                  {revealLicense && !maskEnabled ? user.licenseKey : maskLicenseKey(user.licenseKey)}
                 </Text>
-              </View>
+                <Ionicons
+                  name={revealLicense && !maskEnabled ? 'eye-off-outline' : 'eye-outline'}
+                  size={15}
+                  color={colors.textMuted}
+                />
+              </TouchableOpacity>
             ) : null}
 
             <View style={styles.btnRow}>
@@ -284,6 +309,30 @@ export function SettingsScreen({ navigation }: any) {
               <Switch
                 value={mode === 'dark'}
                 onValueChange={toggleTheme}
+                trackColor={{ false: '#cbd5e1', true: colors.primary }}
+                thumbColor="#ffffff"
+              />
+            </View>
+
+            <View style={[styles.prefRow, { borderBottomColor: colors.border }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Ionicons
+                  name={maskEnabled ? 'eye-off-outline' : 'eye-outline'}
+                  size={18}
+                  color={colors.textSecondary}
+                />
+                <View>
+                  <Text style={{ color: colors.text, fontFamily: FONTS.semibold, fontSize: 13.5 }}>
+                    Mask Sensitive Data
+                  </Text>
+                  <Text style={{ color: colors.textMuted, fontFamily: FONTS.regular, fontSize: 11 }}>
+                    Hide revenue, GSTIN, bank & license key
+                  </Text>
+                </View>
+              </View>
+              <Switch
+                value={maskEnabled}
+                onValueChange={toggleMask}
                 trackColor={{ false: '#cbd5e1', true: colors.primary }}
                 thumbColor="#ffffff"
               />

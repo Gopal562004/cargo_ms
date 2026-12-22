@@ -3,6 +3,8 @@ import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 import { DocumentCategory, DocumentStatus, InvoiceLineItem } from '../types';
 import { DOCUMENT_TYPES, GST_RATES, formatCurrency } from '../constants/cargo';
+import { usePrivacyStore } from '../store/privacyStore';
+import { maskBankAccount, maskGstin } from '../utils/masking';
 import { RADII } from '../theme/colors';
 import { FONTS } from '../theme/typography';
 
@@ -54,6 +56,7 @@ export function DocumentSheetViewer({
   onRemoveItem,
 }: DocumentSheetViewerProps) {
   const meta = DOCUMENT_TYPES[documentType];
+  const { maskEnabled } = usePrivacyStore();
   const isTaxInvoice = documentType === 'TAX_INVOICE';
   const isPurchase = isTaxInvoice && data.invoiceKind === 'PURCHASE';
   const isSea = category === 'SEA_FREIGHT';
@@ -102,7 +105,9 @@ export function DocumentSheetViewer({
                   <Text style={styles.smallText}>{data.companyAddress}</Text>
                 ) : null}
                 {data.companyGstin ? (
-                  <Text style={styles.smallBold}>GSTIN: {data.companyGstin}</Text>
+                  <Text style={styles.smallBold}>
+                    GSTIN: {maskEnabled ? maskGstin(data.companyGstin) : data.companyGstin}
+                  </Text>
                 ) : null}
               </>
             )}
@@ -188,7 +193,12 @@ export function DocumentSheetViewer({
                 </Text>
                 {(isPurchase ? data.vendorGstin : data.buyerGstin) ? (
                   <Text style={styles.smallBold}>
-                    GSTIN: {isPurchase ? data.vendorGstin : data.buyerGstin}
+                    GSTIN:{' '}
+                    {maskEnabled
+                      ? maskGstin(isPurchase ? data.vendorGstin : data.buyerGstin)
+                      : isPurchase
+                      ? data.vendorGstin
+                      : data.buyerGstin}
                   </Text>
                 ) : null}
               </>
@@ -441,7 +451,7 @@ export function DocumentSheetViewer({
                   {data.bankName || ''} {data.branchName ? `· ${data.branchName}` : ''}
                 </Text>
                 <Text style={styles.smallText}>
-                  A/c: {data.accountNumber || '—'} · IFSC: {data.ifscCode || '—'}
+                  A/c: {maskEnabled ? maskBankAccount(data.accountNumber) : data.accountNumber || '—'} · IFSC: {data.ifscCode || '—'}
                 </Text>
               </>
             )}
