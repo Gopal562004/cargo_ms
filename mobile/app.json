@@ -2,8 +2,11 @@
   "expo": {
     "name": "CargoHub",
     "slug": "cargoms-mobile",
-    "owner": "gopal52004",
+    "owner": "gopalgawas_5",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "splash": {
@@ -34,6 +37,14 @@
       "expo-secure-store",
       "expo-sharing",
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d88bc649-2994-4594-9f23-a2c9716bb485"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d88bc649-2994-4594-9f23-a2c9716bb485"
+    }
   }
 }
