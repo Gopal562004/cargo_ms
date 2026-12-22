@@ -683,7 +683,7 @@ export function TemplatesPartiesScreen({ navigation }: any) {
                 <Input label="HSN" value={tplItemHsn} onChangeText={setTplItemHsn} containerStyle={{ flex: 1 }} />
                 <Input label="Rate (₹)" keyboardType="numeric" value={tplItemRate} onChangeText={setTplItemRate} containerStyle={{ flex: 1 }} />
               </View>
-              <Button title="Save Template & Sync" loading={saving} onPress={handleSaveTemplate} />
+              <Button title="Save Template" loading={saving} onPress={handleSaveTemplate} />
             </ScrollView>
           </View>
         </View>
@@ -757,7 +757,7 @@ export function TemplatesPartiesScreen({ navigation }: any) {
             <Input label="Phone" keyboardType="phone-pad" value={partyPhone} onChangeText={setPartyPhone} />
             <Input label="Email" autoCapitalize="none" value={partyEmail} onChangeText={setPartyEmail} />
             <Input label="Address" multiline value={partyAddress} onChangeText={setPartyAddress} />
-            <Button title="Save & Sync Party" loading={saving} onPress={handleSaveParty} />
+            <Button title="Save Party" loading={saving} onPress={handleSaveParty} />
           </View>
         </View>
       </Modal>

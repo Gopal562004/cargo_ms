@@ -1,5 +1,10 @@
 import React from 'react';
-import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  DarkTheme,
+  DefaultTheme,
+  createNavigationContainerRef,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -80,6 +85,26 @@ function MainTabs() {
   );
 }
 
+export const navigationRef = createNavigationContainerRef<any>();
+
+const linking = {
+  prefixes: ['cargoms://'],
+  config: {
+    screens: {
+      MainTabs: {
+        screens: {
+          Dashboard: 'dashboard',
+          Documents: 'documents',
+          Billing: 'billing',
+          Settings: 'settings',
+        },
+      },
+      DocumentDetail: 'document/:id',
+      NewDocument: 'new-document',
+    },
+  },
+};
+
 export function RootNavigator() {
   const { mode, colors } = useThemeStore();
   const { isAuthenticated, isLoading } = useAuthStore();
@@ -102,7 +127,7 @@ export function RootNavigator() {
   };
 
   return (
-    <NavigationContainer theme={navTheme}>
+    <NavigationContainer ref={navigationRef} linking={linking} theme={navTheme}>
       {isAuthenticated ? (
         <RootStack.Navigator
           screenOptions={{

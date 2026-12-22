@@ -37,7 +37,48 @@
     "plugins": [
       "expo-secure-store",
       "expo-sharing",
-      "expo-font"
+      "expo-font",
+      "expo-quick-actions",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "CargoHubStats",
+              "label": "CargoHub Revenue & Docs",
+              "description": "Live sales revenue, total documents, and draft count",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "updatePeriodMillis": 1800000,
+              "resizeMode": "horizontal|vertical"
+            },
+            {
+              "name": "CargoHubQuickActions",
+              "label": "CargoHub Quick Actions",
+              "description": "One-tap buttons for Invoice, MAWB, Docs, and Billing",
+              "minWidth": "250dp",
+              "minHeight": "56dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 1,
+              "updatePeriodMillis": 1800000,
+              "resizeMode": "horizontal"
+            },
+            {
+              "name": "CargoHubRecentDocs",
+              "label": "CargoHub Recent Documents",
+              "description": "Shows your latest 3 invoices and cargo documents",
+              "minWidth": "250dp",
+              "minHeight": "160dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 3,
+              "updatePeriodMillis": 1800000,
+              "resizeMode": "horizontal|vertical"
+            }
+          ]
+        }
+      ]
     ],
     "extra": {
       "eas": {

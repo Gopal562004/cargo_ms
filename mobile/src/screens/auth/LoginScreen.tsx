@@ -175,7 +175,7 @@ export function LoginScreen({ navigation }: any) {
             )}
 
             <Button
-              title={loading ? 'Signing In...' : 'Sign In & Sync Portals'}
+              title={loading ? 'Signing In...' : 'Sign In'}
               icon="log-in-outline"
               onPress={handleLogin}
               loading={loading}

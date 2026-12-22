@@ -895,14 +895,14 @@ export function DocumentDetailScreen({ navigation, route }: any) {
 
           {/* Save & Action Buttons */}
           <Button
-            title={saving ? 'Saving...' : initialMode === 'create' ? 'Save & Sync Document' : 'Save Changes'}
+            title={saving ? 'Saving...' : initialMode === 'create' ? 'Save Document' : 'Save Changes'}
             icon="save-outline"
             loading={saving}
             onPress={() =>
               setConfirmState({
                 title: initialMode === 'create' ? 'Save New Document?' : 'Save Changes?',
-                message: `Sync ${documentNumber || 'this document'} to your active CargoMS portal?`,
-                confirmLabel: initialMode === 'create' ? 'Save & Sync' : 'Save',
+                message: `Save ${documentNumber || 'this document'} to your account?`,
+                confirmLabel: 'Save',
                 tone: 'success',
                 icon: 'save-outline',
                 action: async () => {

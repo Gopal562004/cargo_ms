@@ -264,7 +264,7 @@ export function MasterUsersScreen() {
               </View>
 
               <Button
-                title="Create & Sync User"
+                title="Create User"
                 loading={saving}
                 onPress={handleCreateUser}
                 style={{ marginTop: 14 }}

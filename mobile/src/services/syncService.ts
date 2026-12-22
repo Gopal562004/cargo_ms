@@ -106,6 +106,28 @@ export async function setCachedDocuments(docs: DocumentRecord[]): Promise<void> 
   try {
     await AsyncStorage.setItem(STORAGE_KEYS.DOCS_CACHE, JSON.stringify(docs));
   } catch {}
+  // Refresh Android Home Screen Widgets whenever documents update
+  try {
+    const { Platform } = require('react-native');
+    if (Platform.OS === 'android') {
+      const React = require('react');
+      const { requestWidgetUpdate } = require('react-native-android-widget');
+      const {
+        CargoHubStatsWidget,
+        CargoHubRecentDocsWidget,
+        buildWidgetSnapshot,
+      } = require('../widgets/CargoHubWidgets');
+      const snapshot = buildWidgetSnapshot(docs);
+      requestWidgetUpdate({
+        widgetName: 'CargoHubStats',
+        renderWidget: () => React.createElement(CargoHubStatsWidget, { snapshot }),
+      }).catch(() => {});
+      requestWidgetUpdate({
+        widgetName: 'CargoHubRecentDocs',
+        renderWidget: () => React.createElement(CargoHubRecentDocsWidget, { snapshot }),
+      }).catch(() => {});
+    }
+  } catch {}
 }
 
 export async function getCachedContacts(): Promise<ContactRecord[]> {
