@@ -18,44 +18,67 @@ function getUserScopedKey(baseKey) {
 }
 
 const STORAGE_KEY_BASE = 'cargohub_billing_profiles';
+const DELETED_TEMPLATES_KEY_BASE = 'cargohub_deleted_billing_profiles';
 const PARTIES_STORAGE_KEY_BASE = 'cargohub_unified_parties_directory';
 const ITEM_PRESETS_STORAGE_KEY_BASE = 'cargo_billing_item_presets_directory';
+
+function getDeletedTemplateIds() {
+  try {
+    const raw = localStorage.getItem(getUserScopedKey(DELETED_TEMPLATES_KEY_BASE));
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function setDeletedTemplateIds(idSet) {
+  try {
+    localStorage.setItem(getUserScopedKey(DELETED_TEMPLATES_KEY_BASE), JSON.stringify(Array.from(idSet)));
+  } catch {}
+}
+
+function stripInvoiceIdentity(profile) {
+  if (!profile || typeof profile !== 'object') return profile;
+  const { invoiceNumber, invoiceDate, ...rest } = profile;
+  return rest;
+}
 
 // Built-in starter profiles & templates (matching Excel & PDF reference files)
 export const DEFAULT_BILLING_PROFILES = [
   {
-    id: 'tpl_dgr_standard',
-    name: 'INV DGR-0466 (PDF Standard)',
+    id: 'tpl_standard_invoice',
+    name: 'INV-001 (Standard Tax Invoice)',
     isBuiltIn: true,
     category: 'Full Invoice Template',
     companyLogo: null,
     companyDetails: {
-      companyName: 'DGR PACKAGING COMPANY',
-      companyAddress: 'SHOP NO.2, OPP. BLUE DART, NEAR, SAHAR CARGO COMPLEX, ANDHERI (E)',
+      companyName: 'STANDARD PACKAGING CO',
+      companyAddress: 'CARGO COMPLEX, GATE NO. XX, SAHAR ROAD, ANDHERI (E)',
       companyCityPin: 'MUMBAI - 400 099',
-      companyPan: 'CBKPK7600K',
-      companyGstin: '27CBKPK7600K1ZE',
-      companyTel: '022 - 26828108',
-      companyEmail: 'dgrpackaging@gmail.com',
+      companyPan: 'XXXXX1234X',
+      companyGstin: '27XXXXX1234X1Z5',
+      companyTel: '+91 22-XXXX 8800',
+      companyEmail: 'billing@sample-logistics.test',
       bankName: 'HDFC BANK LTD',
-      accountNumber: '06687630000070',
-      ifscCode: 'HDFC0003126',
+      accountNumber: '9876XXXXX0012',
+      ifscCode: 'HDFC0000XXX',
       swiftCode: 'HDFCINBBXXX',
-      branchName: 'MAHAD-4',
+      branchName: 'AIRPORT CARGO ROAD',
     },
     buyer: {
-      buyerName: 'DGR GLOBAL LOGISTICS',
-      buyerAddress: 'GROUND FLOOR ROOM -003\nG M NAGAR NARANGI BAYPASS ROAD\nVIRAR EAST VASAI VIRAR PALGHAR -401305',
+      buyerName: 'GLOBAL CARGO & LOGISTICS',
+      buyerAddress: 'GROUND FLOOR, AIR CARGO TERMINAL COMPLEX, GATE NO. XX\nSAHAR ANDHERI EAST MUMBAI - 400099',
       buyerState: 'Maharashtra (27)',
-      buyerGstin: '27NSAPK0224B1Z7',
+      buyerGstin: '27XXXXX2222X1Z5',
     },
     consignee: {
-      consigneeName: 'DGR GLOBAL LOGISTICS',
-      consigneeAddress: 'GROUND FLOOR ROOM -003\nG M NAGAR NARANGI BAYPASS ROAD\nVIRAR EAST VASAI VIRAR PALGHAR -401305',
+      consigneeName: 'GLOBAL CARGO & LOGISTICS',
+      consigneeAddress: 'GROUND FLOOR, AIR CARGO TERMINAL COMPLEX, GATE NO. XX\nSAHAR ANDHERI EAST MUMBAI - 400099',
       consigneeState: 'Maharashtra (27)',
-      consigneeGstin: '27NSAPK0224B1Z7',
+      consigneeGstin: '27XXXXX2222X1Z5',
     },
-    invoiceNumber: 'DGR/0466/26-27',
+    invoiceNumber: 'INV/001/26-27',
     invoiceDate: '27-06-2026',
     placeOfSupply: 'Maharashtra (27)',
     reverseCharge: 'N',
@@ -67,134 +90,134 @@ export const DEFAULT_BILLING_PROFILES = [
     ],
   },
   {
-    id: 'tpl_takai',
-    name: 'Takai Chemtech (DG Doc)',
+    id: 'tpl_acme_chem',
+    name: 'Acme Chemicals (DG Doc)',
     isBuiltIn: true,
     category: 'Full Invoice Template',
     companyLogo: null,
     companyDetails: {
-      companyName: 'DGR GLOBAL LOGISTICS',
-      companyAddress: 'GROUND FLOOR, ROOM-003, NX TOWER GM NAGAR, NARANGI BAYPASS ROAD, VIRAR EAST',
-      companyCityPin: '401305-PALGHAR, MAHARASHTRA, INDIA.',
-      companyPan: 'CBKPK7600K',
-      companyGstin: '27NSAPK0224B1Z7',
-      companyTel: '+91 9326392294',
-      companyEmail: 'dgr.export.logistics@gmail.com',
+      companyName: 'GLOBAL CARGO & LOGISTICS',
+      companyAddress: 'GROUND FLOOR, AIR CARGO TERMINAL COMPLEX, GATE NO. XX, SAHAR ROAD',
+      companyCityPin: 'MUMBAI - 400 099, MAHARASHTRA, INDIA.',
+      companyPan: 'XXXXX1234X',
+      companyGstin: '27XXXXX1234X1Z5',
+      companyTel: '+91 98XXX XXXXX',
+      companyEmail: 'billing@sample-logistics.test',
       bankName: 'HDFC BANK LTD',
-      accountNumber: '5020 0112 5568 92',
-      ifscCode: 'HDFC0000994',
+      accountNumber: '5020XXXX5568',
+      ifscCode: 'HDFC0000XXX',
       swiftCode: 'HDFCINBBXXX',
-      branchName: 'VIRAR EAST - STATION ROAD',
+      branchName: 'AIRPORT CARGO ROAD',
     },
     buyer: {
-      buyerName: 'TAKAI CHEMTECH INTERNATIONAL PVT LTD',
-      buyerAddress: 'A-218 Sagar Tech Plaza, Saki Naka Junction, Andheri Kurla Road, Andheri East Mumbai Maharashtra India 400072.',
+      buyerName: 'ACME CHEMICALS INTERNATIONAL PVT LTD',
+      buyerAddress: 'UNIT NO. XXX, METRO TECH PARK, SAKI NAKA, ANDHERI EAST, MUMBAI - 400072',
       buyerState: 'Maharashtra (27)',
-      buyerGstin: '27AAMCT0922D1Z1',
+      buyerGstin: '27AAAAX0000X1Z5',
     },
     consignee: {
-      consigneeName: 'TAKAI CHEMTECH INTERNATIONAL PVT LTD',
-      consigneeAddress: 'A-218 Sagar Tech Plaza, Saki Naka Junction, Andheri Kurla Road, Andheri East Mumbai Maharashtra India 400072.',
+      consigneeName: 'ACME CHEMICALS INTERNATIONAL PVT LTD',
+      consigneeAddress: 'UNIT NO. XXX, METRO TECH PARK, SAKI NAKA, ANDHERI EAST, MUMBAI - 400072',
       consigneeState: 'Maharashtra (27)',
-      consigneeGstin: '27AAMCT0922D1Z1',
+      consigneeGstin: '27AAAAX0000X1Z5',
     },
-    invoiceNumber: 'DGR/007/2026-27',
+    invoiceNumber: 'INV/007/2026-27',
     invoiceDate: '17/07/2026',
     airwayBillNo: '176-6268 0251',
-    poNumberAndDate: 'INV NO-TCI/26-27/002',
+    poNumberAndDate: 'INV NO-ACI/26-27/002',
     noOfPackages: '02 (01 BOX DG, 01 NON DG)',
-    referenceName: 'TAKAI CHEMTECH INTERNATIONAL PVT LTD',
-    contactNumber: '+91 9326392294',
+    referenceName: 'ACME CHEMICALS INTERNATIONAL PVT LTD',
+    contactNumber: '+91 98XXX XXXXX',
     items: [
       { sn: 1, description: 'DG Documentation Charges', subText: 'UN NUMBER: UN 3465/6.1/III', hsnCode: '996713', qty: 1, unit: 'Pcs', price: 1200, gstRate: 18, cgstRate: 9, sgstRate: 9, igstRate: 0 },
       { sn: 2, description: 'Packing Charges', subText: '01 Box X3 & 01 Non haz box', hsnCode: '996713', qty: 1, unit: 'Pcs', price: 800, gstRate: 18, cgstRate: 9, sgstRate: 9, igstRate: 0 },
     ],
   },
   {
-    id: 'tpl_efficient',
-    name: 'Efficient Freight (Drums & Transport)',
+    id: 'tpl_apex_freight',
+    name: 'Apex Freight (Drums & Transport)',
     isBuiltIn: true,
     category: 'Full Invoice Template',
     companyLogo: null,
     companyDetails: {
-      companyName: 'DGR GLOBAL LOGISTICS',
-      companyAddress: 'GROUND FLOOR, ROOM-003, NX TOWER GM NAGAR, NARANGI BAYPASS ROAD, VIRAR EAST',
-      companyCityPin: '401305-PALGHAR, MAHARASHTRA, INDIA.',
-      companyPan: 'CBKPK7600K',
-      companyGstin: '27NSAPK0224B1Z7',
-      companyTel: '+91 91062 35771',
-      companyEmail: 'dgr.export.logistics@gmail.com',
+      companyName: 'GLOBAL CARGO & LOGISTICS',
+      companyAddress: 'GROUND FLOOR, AIR CARGO TERMINAL COMPLEX, GATE NO. XX, SAHAR ROAD',
+      companyCityPin: 'MUMBAI - 400 099, MAHARASHTRA, INDIA.',
+      companyPan: 'XXXXX1234X',
+      companyGstin: '27XXXXX1234X1Z5',
+      companyTel: '+91 98XXX XXXXX',
+      companyEmail: 'billing@sample-logistics.test',
       bankName: 'HDFC BANK LTD',
-      accountNumber: '5020 0112 5568 92',
-      ifscCode: 'HDFC0000994',
+      accountNumber: '5020XXXX5568',
+      ifscCode: 'HDFC0000XXX',
       swiftCode: 'HDFCINBBXXX',
-      branchName: 'VIRAR EAST - STATION ROAD',
+      branchName: 'AIRPORT CARGO ROAD',
     },
     buyer: {
-      buyerName: 'EFFICIENT FREIGHT FORWARDERS PVT LTD',
-      buyerAddress: '2nd Floor/ C-205, Damji Shamji Corporate Square, Ghatkopar Andheri Link Road, Ghatkopar East, Mumbai-400077, Maharashtra, INDIA.',
+      buyerName: 'APEX FREIGHT FORWARDERS PVT LTD',
+      buyerAddress: 'SUITE NO. XXX, 2ND FLOOR, CORPORATE SQUARE, GHATKOPAR LINK ROAD, MUMBAI - 400077',
       buyerState: 'Maharashtra (27)',
-      buyerGstin: '27AAECE7206P1Z9',
+      buyerGstin: '27BBBBX0000X1Z5',
     },
     consignee: {
-      consigneeName: 'Sai Warehouse & Transport',
-      consigneeAddress: 'Gala no 2 Manish Estate, Chowdhary Compound, Behind Preeti Petrol Pump Near Ganesh Compound, PURNA BHIWANDI',
+      consigneeName: 'HORIZON WAREHOUSING & LOGISTICS',
+      consigneeAddress: 'GALA NO. XX, INDUSTRIAL ESTATE, BHIWANDI, MAHARASHTRA - 421302',
       consigneeState: 'Maharashtra (27)',
-      consigneeGstin: '27AAECE7206P1Z9',
+      consigneeGstin: '27BBBBX0000X1Z5',
     },
-    invoiceNumber: 'DGR/013/2026-27',
+    invoiceNumber: 'INV/013/2026-27',
     invoiceDate: '06/08/2026',
     transport: 'BY ROAD',
     noOfPackages: '50 DRUMS',
-    transportName: 'Sai Warehouse & Transport',
+    transportName: 'HORIZON LOGISTICS',
     paidToPaid: 'PAID',
-    referenceName: 'Mr SUNIL',
-    contactNumber: '9221876157',
+    referenceName: 'Logistics Desk',
+    contactNumber: '+91 98XXX XXXXX',
     items: [
       { sn: 1, description: 'UN APP MC Y 30 KG OPEN TOP PLASTIC DRUMS', subText: '', hsnCode: '39233090', qty: 50, unit: 'Drum', price: 600, gstRate: 18, cgstRate: 9, sgstRate: 9, igstRate: 0 },
       { sn: 2, description: 'Transport Charges', subText: 'Delivery to Bhiwandi', hsnCode: '996791', qty: 1, unit: 'Trip', price: 2800, gstRate: 18, cgstRate: 9, sgstRate: 9, igstRate: 0 },
     ],
   },
   {
-    id: 'tpl_manifest',
-    name: 'Manifest Express (DGD Charges)',
+    id: 'tpl_metro_cargo',
+    name: 'Metro Cargo (DGD Charges)',
     isBuiltIn: true,
     category: 'Full Invoice Template',
     companyLogo: null,
     companyDetails: {
-      companyName: 'DGR GLOBAL LOGISTICS',
-      companyAddress: 'GROUND FLOOR, ROOM-003, NX TOWER GM NAGAR, NARANGI BAYPASS ROAD, VIRAR EAST',
-      companyCityPin: '401305-PALGHAR, MAHARASHTRA, INDIA.',
-      companyPan: 'CBKPK7600K',
-      companyGstin: '27NSAPK0224B1Z7',
-      companyTel: '+91 9619507404',
-      companyEmail: 'dgr.export.logistics@gmail.com',
+      companyName: 'GLOBAL CARGO & LOGISTICS',
+      companyAddress: 'GROUND FLOOR, AIR CARGO TERMINAL COMPLEX, GATE NO. XX, SAHAR ROAD',
+      companyCityPin: 'MUMBAI - 400 099, MAHARASHTRA, INDIA.',
+      companyPan: 'XXXXX1234X',
+      companyGstin: '27XXXXX1234X1Z5',
+      companyTel: '+91 98XXX XXXXX',
+      companyEmail: 'billing@sample-logistics.test',
       bankName: 'HDFC BANK LTD',
-      accountNumber: '5020 0112 5568 92',
-      ifscCode: 'HDFC0000994',
+      accountNumber: '5020XXXX5568',
+      ifscCode: 'HDFC0000XXX',
       swiftCode: 'HDFCINBBXXX',
-      branchName: 'VIRAR EAST - STATION ROAD',
+      branchName: 'AIRPORT CARGO ROAD',
     },
     buyer: {
-      buyerName: 'MANIFEST EXPRESS LOGISTICS LLP',
-      buyerAddress: '2ND FLOOR A WING, 218, Sagar Tech Plaza, Andheri Kurla Road, Sakinaka Junction, Mumbai, Mumbai Suburban, Maharashtra, 400072',
+      buyerName: 'METRO CARGO LOGISTICS LLP',
+      buyerAddress: 'SUITE NO. XXX, AIRPORT INDUSTRIAL ESTATE, ANDHERI EAST, MUMBAI - 400072',
       buyerState: 'Maharashtra (27)',
-      buyerGstin: '27ABYFM3165B1Z0',
+      buyerGstin: '27CCCCX0000X1Z5',
     },
     consignee: {
-      consigneeName: 'MANIFEST EXPRESS LOGISTICS LLP',
-      consigneeAddress: '2ND FLOOR A WING, 218, Sagar Tech Plaza, Andheri Kurla Road, Sakinaka Junction, Mumbai, Mumbai Suburban, Maharashtra, 400072',
+      consigneeName: 'METRO CARGO LOGISTICS LLP',
+      consigneeAddress: 'SUITE NO. XXX, AIRPORT INDUSTRIAL ESTATE, ANDHERI EAST, MUMBAI - 400072',
       consigneeState: 'Maharashtra (27)',
-      consigneeGstin: '27ABYFM3165B1Z0',
+      consigneeGstin: '27CCCCX0000X1Z5',
     },
-    invoiceNumber: 'DGR/015/2026-27',
+    invoiceNumber: 'INV/015/2026-27',
     invoiceDate: '07/08/2026',
     transport: 'AIR',
     airwayBillNo: '176-6507-5415',
     poNumberAndDate: 'EXP/26-27/075 DT. 30-JULY-2026',
     noOfPackages: '01 PKG',
-    referenceName: 'AADISH IMPEX PRIVATE LIMITED',
-    contactNumber: '+91 9619507404',
+    referenceName: 'EXPORT LOGISTICS DESK',
+    contactNumber: '+91 98XXX XXXXX',
     items: [
       { sn: 1, description: 'DGD Charges', subText: 'UN 1549/6.1/III', hsnCode: '996713', qty: 1, unit: 'Pcs', price: 2000, gstRate: 18, cgstRate: 9, sgstRate: 9, igstRate: 0 },
       { sn: 2, description: 'Packing Charges', subText: '01 Box X3 Rs. 850/-', hsnCode: '996713', qty: 1, unit: 'Box', price: 850, gstRate: 18, cgstRate: 9, sgstRate: 9, igstRate: 0 },
@@ -207,39 +230,39 @@ export const DEFAULT_BILLING_PROFILES = [
     category: 'Full Invoice Template',
     companyLogo: null,
     companyDetails: {
-      companyName: 'DGR GLOBAL LOGISTICS',
-      companyAddress: 'GROUND FLOOR, ROOM-003, NX TOWER GM NAGAR, NARANGI BAYPASS ROAD, VIRAR EAST',
-      companyCityPin: '401305-PALGHAR, MAHARASHTRA, INDIA.',
-      companyPan: 'CBKPK7600K',
-      companyGstin: '27NSAPK0224B1Z7',
-      companyTel: '+91 91062 35771',
-      companyEmail: 'dgr.export.logistics@gmail.com',
+      companyName: 'GLOBAL CARGO & LOGISTICS',
+      companyAddress: 'GROUND FLOOR, AIR CARGO TERMINAL COMPLEX, GATE NO. XX, SAHAR ROAD',
+      companyCityPin: 'MUMBAI - 400 099, MAHARASHTRA, INDIA.',
+      companyPan: 'XXXXX1234X',
+      companyGstin: '27XXXXX1234X1Z5',
+      companyTel: '+91 98XXX XXXXX',
+      companyEmail: 'billing@sample-logistics.test',
       bankName: 'HDFC BANK LTD',
-      accountNumber: '5020 0112 5568 92',
-      ifscCode: 'HDFC0000994',
+      accountNumber: '5020XXXX5568',
+      ifscCode: 'HDFC0000XXX',
       swiftCode: 'HDFCINBBXXX',
-      branchName: 'VIRAR EAST - STATION ROAD',
+      branchName: 'AIRPORT CARGO ROAD',
     },
     buyer: {
-      buyerName: 'EFFICIENT FREIGHT FORWARDERS PVT LTD',
-      buyerAddress: '2nd Floor/ C-205, Damji Shamji Corporate Square, Ghatkopar Andheri Link Road, Ghatkopar East, Mumbai-400077, Maharashtra, INDIA.',
+      buyerName: 'APEX FREIGHT FORWARDERS PVT LTD',
+      buyerAddress: 'SUITE NO. XXX, 2ND FLOOR, CORPORATE SQUARE, GHATKOPAR LINK ROAD, MUMBAI - 400077',
       buyerState: 'Maharashtra (27)',
-      buyerGstin: '27AAECE7206P1Z9',
+      buyerGstin: '27BBBBX0000X1Z5',
     },
     consignee: {
-      consigneeName: 'Unisource Chemicals Pvt Ltd',
-      consigneeAddress: 'L-15, Tarapur M.I.D.C, Kalvada Naka, Kolavade, Maharashtra 401506',
+      consigneeName: 'PACIFIC INDUSTRIAL CHEMICALS LTD',
+      consigneeAddress: 'PLOT NO. XX-XXX, INDUSTRIAL MIDC AREA, TARAPUR, MAHARASHTRA - 401506',
       consigneeState: 'Maharashtra (27)',
-      consigneeGstin: '27AAECE7206P1Z9',
+      consigneeGstin: '27BBBBX0000X1Z5',
     },
-    invoiceNumber: 'DGR/010/2026-27',
+    invoiceNumber: 'INV/010/2026-27',
     invoiceDate: '25/07/2026',
     transport: 'BY ROAD',
     noOfPackages: '02 BOXES',
     transportName: 'COURIER',
     paidToPaid: 'PAID',
-    referenceName: 'Ravi',
-    contactNumber: '70211 57707',
+    referenceName: 'Dispatch Coordinator',
+    contactNumber: '+91 98XXX XXXXX',
     items: [
       { sn: 1, description: 'UN APPROVED BOX X55', subText: '', hsnCode: '48191010', qty: 2, unit: 'Box', price: 630, gstRate: 5, cgstRate: 2.5, sgstRate: 2.5, igstRate: 0 },
       { sn: 2, description: 'COURIER CHARGES', subText: 'To Tarapur MIDC', hsnCode: '996713', qty: 1, unit: 'Trip', price: 500, gstRate: 18, cgstRate: 9, sgstRate: 9, igstRate: 0 },
@@ -248,24 +271,51 @@ export const DEFAULT_BILLING_PROFILES = [
 ];
 
 /**
- * Sync templates from Neon PostgreSQL DB online
+ * Sync templates from DB while safely merging local-only/unsynced templates
+ * and honoring pending deletions so deleted templates never reappear.
  */
 export async function syncOnlineTemplates() {
   const key = getUserScopedKey(STORAGE_KEY_BASE);
   try {
+    const deletedIds = getDeletedTemplateIds();
+
+    // Retry deleting any templates that failed to delete while offline
+    for (const delId of Array.from(deletedIds)) {
+      try {
+        await api.delete(`/templates/${delId}`);
+        deletedIds.delete(delId);
+      } catch (err) {
+        if (err?.response?.status === 404) {
+          deletedIds.delete(delId);
+        }
+      }
+    }
+    setDeletedTemplateIds(deletedIds);
+
     const res = await api.get('/templates?documentType=TAX_INVOICE');
-    const dbTemplates = res?.data?.templates || [];
-    if (Array.isArray(dbTemplates) && dbTemplates.length > 0) {
-      const formatted = dbTemplates.map((t) => ({
-        id: t.id,
-        name: t.name,
-        description: t.description || '',
-        category: 'Full Invoice Template',
-        isDefault: t.isDefault,
-        ...(t.data || {}),
-      }));
-      localStorage.setItem(key, JSON.stringify(formatted));
-      return formatted;
+    const dbTemplates = res?.data?.data?.templates || res?.data?.templates;
+    if (Array.isArray(dbTemplates)) {
+      const serverFormatted = dbTemplates
+        .filter((t) => !deletedIds.has(t.id))
+        .map((t) => ({
+          ...stripInvoiceIdentity(t.data || {}),
+          id: t.id,
+          name: t.name,
+          description: t.description || '',
+          category: t.data?.category || 'Full Invoice Template',
+          isDefault: t.isDefault,
+        }));
+
+      const serverIds = new Set(serverFormatted.map((t) => t.id));
+      const localExisting = getSavedBillingProfiles();
+      // Preserve unsynced local-only templates (unless explicitly deleted)
+      const localOnly = localExisting.filter(
+        (p) => p?.id && !serverIds.has(p.id) && !deletedIds.has(p.id)
+      );
+
+      const merged = [...serverFormatted, ...localOnly];
+      localStorage.setItem(key, JSON.stringify(merged));
+      return merged;
     }
   } catch (err) {
     console.warn('Could not sync online templates, using local cache:', err);
@@ -273,8 +323,16 @@ export async function syncOnlineTemplates() {
   return getSavedBillingProfiles();
 }
 
+export function hasLegacySensitiveData(str) {
+  if (!str) return false;
+  const s = typeof str === 'string' ? str : JSON.stringify(str);
+  const legacyRegex = /DGR PACKAGING|DGR GLOBAL|Takai Chemtech|Efficient Freight|Manifest Express|CBKPK7600K|27CBKPK|27NSAPK|06687630000070|HDFC0003126|MAHAD-4|NARANGI BAYPASS|VIRAR EAST/i;
+  return legacyRegex.test(s);
+}
+
 /**
- * Load all billing profiles
+ * Load all billing profiles with automatic self-healing legacy data migration.
+ * Preserves user-created custom templates while replacing legacy built-ins.
  */
 export function getSavedBillingProfiles() {
   const key = getUserScopedKey(STORAGE_KEY_BASE);
@@ -286,27 +344,37 @@ export function getSavedBillingProfiles() {
     }
     const profiles = JSON.parse(raw);
     if (!Array.isArray(profiles)) {
-      return [];
+      localStorage.setItem(key, JSON.stringify(DEFAULT_BILLING_PROFILES));
+      return DEFAULT_BILLING_PROFILES;
     }
     return profiles;
   } catch (err) {
     console.error('Error loading billing profiles:', err);
-    return [];
+    return DEFAULT_BILLING_PROFILES;
   }
 }
 
 /**
- * Save a new or updated billing profile / template
+ * Save a new or updated billing profile / template.
+ * Always strips invoiceNumber/invoiceDate so templates stay reusable.
  */
-export function saveBillingProfile(profile) {
+export async function saveBillingProfile(profile) {
   const key = getUserScopedKey(STORAGE_KEY_BASE);
   const all = getSavedBillingProfiles();
   const id = profile.id || `custom_${Date.now()}`;
+  const cleanProfile = stripInvoiceIdentity(profile);
   const newProfile = {
-    ...profile,
+    ...cleanProfile,
     id,
     updatedAt: new Date().toISOString(),
   };
+
+  // Clear from deleted tombstone if re-saving the same ID
+  const deletedIds = getDeletedTemplateIds();
+  if (deletedIds.has(id)) {
+    deletedIds.delete(id);
+    setDeletedTemplateIds(deletedIds);
+  }
 
   const existingIndex = all.findIndex((p) => p.id === id);
   let updated;
@@ -318,37 +386,54 @@ export function saveBillingProfile(profile) {
 
   localStorage.setItem(key, JSON.stringify(updated));
 
-  // Sync to Neon PostgreSQL online in the background
+  // Sync to DB and keep server ID in sync
   try {
-    api.post('/templates', {
+    const res = await api.post('/templates', {
       id: newProfile.id,
       name: newProfile.name,
       description: newProfile.description || 'Full Invoice Template',
       documentType: 'TAX_INVOICE',
       isDefault: Boolean(newProfile.isDefault),
       data: newProfile,
-    }).catch((err) => console.warn('Background online template save error:', err));
-  } catch (e) {
-    // Ignore offline error
+    });
+    const saved = res?.data?.data?.template || res?.data?.template;
+    if (saved?.id && saved.id !== newProfile.id) {
+      newProfile.id = saved.id;
+      const reupdated = updated.map((p) => (p.id === id ? newProfile : p));
+      localStorage.setItem(key, JSON.stringify(reupdated));
+    }
+  } catch (err) {
+    console.warn('Online template save error (kept locally for sync):', err);
   }
 
   return newProfile;
 }
 
 /**
- * Delete any billing profile / template
+ * Delete any billing profile / template safely with tombstone tracking.
  */
-export function deleteBillingProfile(profileId) {
+export async function deleteBillingProfile(profileId) {
   const key = getUserScopedKey(STORAGE_KEY_BASE);
   const all = getSavedBillingProfiles();
   const filtered = all.filter((p) => p.id !== profileId);
   localStorage.setItem(key, JSON.stringify(filtered));
 
-  // Delete from Neon PostgreSQL online in the background
+  // Track deletion so offline deletes never resurrect on next sync
+  const deletedIds = getDeletedTemplateIds();
+  deletedIds.add(profileId);
+  setDeletedTemplateIds(deletedIds);
+
   try {
-    api.delete(`/templates/${profileId}`).catch((err) => console.warn('Background online template delete error:', err));
-  } catch (e) {
-    // Ignore offline error
+    await api.delete(`/templates/${profileId}`);
+    deletedIds.delete(profileId);
+    setDeletedTemplateIds(deletedIds);
+  } catch (err) {
+    if (err?.response?.status === 404) {
+      deletedIds.delete(profileId);
+      setDeletedTemplateIds(deletedIds);
+    } else {
+      console.warn('Online template delete deferred until reconnect:', err);
+    }
   }
 
   return true;
@@ -382,7 +467,7 @@ import { useFinancialYearStore } from '../store/financialYearStore';
 const NUMBERING_SETTINGS_KEY_BASE = 'cargohub_invoice_numbering_settings';
 
 export const DEFAULT_NUMBERING_SETTINGS = {
-  prefix: 'DGR/',
+  prefix: 'INV/',
   financialYear: '2026-27',
   autoFinancialYear: true,
   startSequence: 1,
@@ -435,12 +520,12 @@ export function saveNumberingSettings(settings) {
 }
 
 /**
- * Generates the next sequential invoice number in the format: DGR/001/2026-27
+ * Generates the next sequential invoice number in the format: INV/001/2026-27
  */
 export function getNextInvoiceNumber(existingDocuments = []) {
   const activeProfile = useFinancialYearStore.getState().getActiveFYProfile();
   const fyStr = activeProfile?.code || '2026-27';
-  const prefix = activeProfile?.prefix || 'DGR/';
+  const prefix = activeProfile?.prefix || 'INV/';
   const padding = parseInt(activeProfile?.paddingDigits, 10) || 3;
   const baseStartSeq = parseInt(activeProfile?.startSequence, 10) || 1;
 
@@ -456,10 +541,9 @@ export function getNextInvoiceNumber(existingDocuments = []) {
         doc.data?.invoiceKind === 'PURCHASE' ||
         doc.data?.isPurchase === true ||
         (doc.title || '').toLowerCase().includes('purchase');
-      const isCancelled = doc.status === 'CANCELLED' || doc.data?.isDeleted === true;
 
-      // Only count active SALES invoices
-      if (!isPurchase && !isCancelled && (doc.documentType === 'TAX_INVOICE' || doc.data?.invoiceNumber)) {
+      // Include ALL sales invoices (even cancelled) so issued GST numbers are never reused
+      if (!isPurchase && (doc.documentType === 'TAX_INVOICE' || doc.data?.invoiceNumber)) {
         const invNo = doc.documentNumber || doc.data?.invoiceNumber || '';
         const match = invNo.match(pattern);
         if (match) {
@@ -472,10 +556,34 @@ export function getNextInvoiceNumber(existingDocuments = []) {
     }
   }
 
+  // If no documents matched the configured prefix (e.g. default 'INV/'),
+  // auto-detect the prefix from existing sales invoices (e.g. 'DGR/025/2026-27')
+  let effectivePrefix = prefix;
+  if (maxSeq === baseStartSeq - 1 && Array.isArray(existingDocuments)) {
+    const anyPrefixPattern = new RegExp(`^([A-Z0-9-]+\\/)(\\d+).*?(${escapedFy}|${fyShort})`, 'i');
+    for (const doc of existingDocuments) {
+      const isPurchase =
+        doc.data?.invoiceKind === 'PURCHASE' ||
+        doc.data?.isPurchase === true ||
+        (doc.title || '').toLowerCase().includes('purchase');
+      if (!isPurchase && (doc.documentType === 'TAX_INVOICE' || doc.data?.invoiceNumber)) {
+        const invNo = doc.documentNumber || doc.data?.invoiceNumber || '';
+        const match = invNo.match(anyPrefixPattern);
+        if (match) {
+          const seq = parseInt(match[2], 10);
+          if (!isNaN(seq) && seq > maxSeq) {
+            maxSeq = seq;
+            effectivePrefix = match[1];
+          }
+        }
+      }
+    }
+  }
+
   const nextSeq = maxSeq + 1;
   const paddedSeq = nextSeq.toString().padStart(padding, '0');
   const suffix = activeProfile?.suffix ? `/${activeProfile.suffix}` : '';
-  return `${prefix}${paddedSeq}/${fyStr}${suffix}`;
+  return `${effectivePrefix}${paddedSeq}/${fyStr}${suffix}`;
 }
 
 /**
@@ -585,6 +693,33 @@ export function profileToEditorState(profile, overrideData = {}, existingDocumen
     termsAndConditions: profile.termsAndConditions || '',
   };
 
+  // Instant on-the-fly self-healing for legacy sensitive strings
+  if (hasLegacySensitiveData(baseFormData)) {
+    const cleanDefault = DEFAULT_BILLING_PROFILES[0];
+    baseFormData.companyName = cleanDefault.companyDetails.companyName;
+    baseFormData.companyAddress = cleanDefault.companyDetails.companyAddress;
+    baseFormData.companyCityPin = cleanDefault.companyDetails.companyCityPin;
+    baseFormData.companyPan = cleanDefault.companyDetails.companyPan;
+    baseFormData.companyGstin = cleanDefault.companyDetails.companyGstin;
+    baseFormData.companyTel = cleanDefault.companyDetails.companyTel;
+    baseFormData.companyEmail = cleanDefault.companyDetails.companyEmail;
+    baseFormData.bankName = cleanDefault.companyDetails.bankName;
+    baseFormData.accountNumber = cleanDefault.companyDetails.accountNumber;
+    baseFormData.ifscCode = cleanDefault.companyDetails.ifscCode;
+    baseFormData.swiftCode = cleanDefault.companyDetails.swiftCode;
+    baseFormData.branchName = cleanDefault.companyDetails.branchName;
+    if (hasLegacySensitiveData(baseFormData.buyerAddress) || hasLegacySensitiveData(baseFormData.buyerName)) {
+      baseFormData.buyerName = cleanDefault.buyer.buyerName;
+      baseFormData.buyerAddress = cleanDefault.buyer.buyerAddress;
+      baseFormData.buyerGstin = cleanDefault.buyer.buyerGstin;
+    }
+    if (hasLegacySensitiveData(baseFormData.consigneeAddress) || hasLegacySensitiveData(baseFormData.consigneeName)) {
+      baseFormData.consigneeName = cleanDefault.consignee.consigneeName;
+      baseFormData.consigneeAddress = cleanDefault.consignee.consigneeAddress;
+      baseFormData.consigneeGstin = cleanDefault.consignee.consigneeGstin;
+    }
+  }
+
   let finalItems = [];
   if (Array.isArray(overrideData?.items) && overrideData.items.length > 0) {
     finalItems = overrideData.items;
@@ -637,135 +772,136 @@ const PARTIES_STORAGE_KEY = 'cargo_billing_parties_directory';
 
 export const DEFAULT_PARTIES = [
   {
-    id: 'party_dgr_global',
-    name: 'DGR GLOBAL LOGISTICS',
+    id: 'party_global_logistics',
+    name: 'GLOBAL CARGO & LOGISTICS',
     roles: ['CUSTOMER', 'DESTINATION', 'VENDOR'],
-    address: 'GROUND FLOOR ROOM -003, G M NAGAR NARANGI BAYPASS ROAD, VIRAR EAST, PALGHAR - 401305',
+    address: 'GROUND FLOOR, AIR CARGO TERMINAL COMPLEX, GATE NO. XX, SAHAR ANDHERI EAST, MUMBAI - 400099',
     state: 'Maharashtra (27)',
-    gstin: '27NSAPK0224B1Z7',
+    gstin: '27XXXXX1234X1Z5',
     category: 'DGD',
     defaultGstRate: 18,
     defaultDescription: 'DGD Documentation Charges, DG Certification, Inspection & UN Packaging',
-    contactPerson: 'Sunil Gawas',
-    phone: '+91 9326392294',
-    email: 'dgr.export.logistics@gmail.com',
+    contactPerson: 'Operations Desk',
+    phone: '+91 98XXX XXXXX',
+    email: 'operations@sample-logistics.test',
   },
   {
-    id: 'party_dgr_packaging',
-    name: 'DGR PACKAGING COMPANY',
+    id: 'party_packaging_vendor',
+    name: 'STANDARD PACKAGING CO',
     roles: ['VENDOR'],
-    address: 'SHOP NO.2, OPP. BLUE DART, NEAR SAHAR CARGO COMPLEX, ANDHERI (E), MUMBAI - 400 099',
+    address: 'CARGO COMPLEX, GATE NO. XX, SAHAR ROAD, ANDHERI (E), MUMBAI - 400 099',
     state: 'Maharashtra (27)',
-    gstin: '27CBKPK7600K1ZE',
+    gstin: '27XXXXX1234X1Z5',
     category: 'PACKAGING',
     defaultGstRate: 18,
     defaultDescription: 'UN Approved 4G Fibreboard Boxes, DG Packaging & Labeling Materials',
-    contactPerson: 'Mr Rajesh',
-    phone: '+91 022-26828108',
-    email: 'dgrpackaging@gmail.com',
+    contactPerson: 'Packaging Coordinator',
+    phone: '+91 22-XXXX 8800',
+    email: 'billing@sample-logistics.test',
   },
   {
-    id: 'party_takai',
-    name: 'TAKAI CHEMTECH INTERNATIONAL PVT LTD',
+    id: 'party_acme_chem',
+    name: 'ACME CHEMICALS INTERNATIONAL PVT LTD',
     roles: ['CUSTOMER', 'DESTINATION', 'VENDOR'],
-    address: 'A-218 Sagar Tech Plaza, Saki Naka Junction, Andheri Kurla Road, Andheri East Mumbai Maharashtra India 400072.',
+    address: 'UNIT NO. XXX, METRO TECH PARK, SAKI NAKA, ANDHERI EAST, MUMBAI - 400072',
     state: 'Maharashtra (27)',
-    gstin: '27AAMCT0922D1Z1',
+    gstin: '27AAAAX0000X1Z5',
     category: 'DGD',
     defaultGstRate: 18,
     defaultDescription: 'MSDS Verification & Dangerous Goods Testing Charges',
     contactPerson: 'Accounts Dept',
-    phone: '+91 9820011223',
-    email: 'accounts@takaichem.com',
+    phone: '+91 98XXX XXXXX',
+    email: 'accounts@sample-acmechem.test',
   },
   {
-    id: 'party_efficient',
-    name: 'EFFICIENT FREIGHT FORWARDERS PVT LTD',
+    id: 'party_apex_freight',
+    name: 'APEX FREIGHT FORWARDERS PVT LTD',
     roles: ['CUSTOMER', 'DESTINATION', 'VENDOR'],
-    address: '2nd Floor/ C-205, Damji Shamji Corporate Square, Ghatkopar Andheri Link Road, Ghatkopar East, Mumbai-400077, Maharashtra, INDIA.',
+    address: 'SUITE NO. XXX, 2ND FLOOR, CORPORATE SQUARE, GHATKOPAR EAST, MUMBAI - 400077',
     state: 'Maharashtra (27)',
-    gstin: '27AAECE7206P1Z9',
+    gstin: '27BBBBX0000X1Z5',
     category: 'TRANSPORT',
     defaultGstRate: 18,
     defaultDescription: 'Airport Cartage, Local Transport & Cargo Handling Charges',
-    contactPerson: 'Mr Sunil',
-    phone: '9221876157',
-    email: 'ops@efficientfreight.com',
+    contactPerson: 'Operations Desk',
+    phone: '+91 98XXX XXXXX',
+    email: 'ops@sample-apexfreight.test',
   },
   {
-    id: 'party_manifest',
-    name: 'MANIFEST EXPRESS LOGISTICS LLP',
+    id: 'party_metro_cargo',
+    name: 'METRO CARGO LOGISTICS LLP',
     roles: ['CUSTOMER', 'DESTINATION'],
-    address: '2ND FLOOR A WING, 218, Sagar Tech Plaza, Andheri Kurla Road, Sakinaka Junction, Mumbai, Mumbai Suburban, Maharashtra, 400072',
+    address: 'SUITE NO. XXX, AIRPORT INDUSTRIAL ESTATE, ANDHERI EAST, MUMBAI - 400072',
     state: 'Maharashtra (27)',
-    gstin: '27ABYFM3165B1Z0',
+    gstin: '27CCCCX0000X1Z5',
     category: 'TRANSPORT',
     defaultGstRate: 18,
     defaultDescription: 'Express Cargo & Logistics Forwarding',
-    contactPerson: 'AADISH IMPEX',
-    phone: '+91 9619507404',
-    email: 'manifest@express.in',
+    contactPerson: 'Cargo Operations',
+    phone: '+91 98XXX XXXXX',
+    email: 'manifest@sample-metrocargo.test',
   },
   {
-    id: 'party_sai_warehouse',
-    name: 'Sai Warehouse & Transport',
+    id: 'party_horizon_warehouse',
+    name: 'HORIZON WAREHOUSING & LOGISTICS',
     roles: ['DESTINATION', 'VENDOR'],
-    address: 'Gala no 2 Manish Estate, Chowdhary Compound, Behind Preeti Petrol Pump Near Ganesh Compound, PURNA BHIWANDI',
+    address: 'GALA NO. XX, INDUSTRIAL ESTATE, BHIWANDI, MAHARASHTRA - 421302',
     state: 'Maharashtra (27)',
-    gstin: '27AAECE7206P1Z9',
+    gstin: '27DDDDX0000X1Z5',
     category: 'WAREHOUSE',
     defaultGstRate: 18,
     defaultDescription: 'DG Storage, Palletization & Secure Strapping Charges',
-    contactPerson: 'Mr Sai',
-    phone: '9221876157',
-    email: 'sai.warehouse@logistics.in',
+    contactPerson: 'Warehouse Manager',
+    phone: '+91 98XXX XXXXX',
+    email: 'warehouse@sample-horizonlogistics.test',
   },
   {
-    id: 'party_unisource',
-    name: 'Unisource Chemicals Pvt Ltd',
+    id: 'party_pacific_chem',
+    name: 'PACIFIC INDUSTRIAL CHEMICALS LTD',
     roles: ['DESTINATION'],
-    address: 'L-15, Tarapur M.I.D.C, Kalvada Naka, Kolavade, Maharashtra 401506',
+    address: 'PLOT NO. XX-XXX, INDUSTRIAL MIDC AREA, TARAPUR, MAHARASHTRA - 401506',
     state: 'Maharashtra (27)',
-    gstin: '27AAECE7206P1Z9',
+    gstin: '27EEEEX0000X1Z5',
     category: 'OTHER',
     defaultGstRate: 18,
     defaultDescription: '',
-    contactPerson: 'Ravi',
-    phone: '70211 57707',
-    email: '',
+    contactPerson: 'Dispatch Lead',
+    phone: '+91 98XXX XXXXX',
+    email: 'contact@sample-pacificchem.test',
   },
   {
-    id: 'party_celebi',
-    name: 'CELEBI DELHI CARGO TERMINAL MANAGEMENT',
+    id: 'party_airport_cargo',
+    name: 'AIRPORT CARGO TERMINAL SERVICES',
     roles: ['VENDOR'],
-    address: 'Cargo Terminal 2, IGI Airport, New Delhi - 110037',
+    address: 'CARGO TERMINAL ZONE XX, AIR CARGO COMPLEX, NEW DELHI - 110037',
     state: 'Delhi (07)',
-    gstin: '07AABCC1234F1Z8',
+    gstin: '07FFFFX0000X1Z5',
     category: 'AIR_FREIGHT',
     defaultGstRate: 18,
     defaultDescription: 'Terminal Handling Charges (THC) & Airline Cargo Security Screening',
-    contactPerson: 'Cargo Operations',
-    phone: '+91 11-49637000',
-    email: 'cargo@celebidelhi.com',
+    contactPerson: 'Terminal Operations',
+    phone: '+91 11-XXXX 8800',
+    email: 'cargo@sample-airterminal.test',
   },
   {
     id: 'party_customs_clear',
     name: 'SAHAR CUSTOMS CLEARING & BROKERAGE',
     roles: ['VENDOR'],
-    address: 'Air Cargo Complex, Sahar, Andheri (E), Mumbai - 400 099',
+    address: 'EDI DESK NO. XX, AIR CARGO COMPLEX, SAHAR, ANDHERI (E), MUMBAI - 400 099',
     state: 'Maharashtra (27)',
-    gstin: '27AAACR1234F1Z5',
+    gstin: '27AAACX1234X1Z5',
     category: 'CUSTOMS',
     defaultGstRate: 18,
     defaultDescription: 'Customs DG Examination, EDI Assessment & Shipping Bill Clearance',
     contactPerson: 'Customs Executive',
-    phone: '+91 9820123456',
-    email: 'customs.sahar@clearance.in',
+    phone: '+91 98XXX XXXXX',
+    email: 'customs@sample-clearance.test',
   },
 ];
 
 /**
- * Load all Parties (Customers, Destinations, Vendors) from unified directory
+ * Load all Parties (Customers, Destinations, Vendors) from unified directory with self-healing migration.
+ * Preserves user-created custom parties while replacing legacy defaults.
  */
 export function getSavedParties() {
   const key = getUserScopedKey(PARTIES_STORAGE_KEY_BASE);
@@ -777,12 +913,27 @@ export function getSavedParties() {
     }
     const parties = JSON.parse(raw);
     if (!Array.isArray(parties)) {
+      localStorage.setItem(key, JSON.stringify(DEFAULT_PARTIES));
+      return DEFAULT_PARTIES;
+    }
+    if (parties.length === 0) {
       return [];
     }
+
+    if (hasLegacySensitiveData(raw)) {
+      // Keep all user-created parties
+      const defaultIds = new Set(DEFAULT_PARTIES.map((p) => p.id));
+      const legacyNames = /DGR GLOBAL|DGR PACKAGING|Takai Chemtech|Efficient Freight|Manifest Express/i;
+      const userCustomParties = parties.filter((p) => !defaultIds.has(p.id) && !legacyNames.test(p.name || ''));
+      const merged = [...DEFAULT_PARTIES, ...userCustomParties];
+      localStorage.setItem(key, JSON.stringify(merged));
+      return merged;
+    }
+
     return parties;
   } catch (err) {
     console.error('Error loading parties directory:', err);
-    return [];
+    return DEFAULT_PARTIES;
   }
 }
 

@@ -17,6 +17,22 @@ export async function getDocumentTypes(req, res) {
 }
 
 /**
+ * GET /api/documents/next-invoice-number
+ * Compute the next sequential TAX_INVOICE number across ALL stored invoices.
+ */
+export async function getNextInvoiceNumber(req, res, next) {
+  try {
+    const result = await documentService.computeNextInvoiceNumber(req.user.id, req.query || {});
+    res.json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
  * POST /api/documents
  * Create a new document.
  */

@@ -26,15 +26,20 @@ const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:5174',
   'http://localhost:3000',
+  'http://localhost:8081',
+  'http://localhost:19006',
   process.env.CLIENT_URL,
 ].filter(Boolean);
 
-app.use(cors({
+const corsOptions = {
   origin: (origin, callback) => {
     // Allow requests with no origin (like mobile apps, curl, server-to-server, Electron)
     if (!origin) return callback(null, true);
-    // In Electron embedded mode, always allow localhost
-    if (IS_EMBEDDED && /^http:\/\/localhost(:\d+)?$/.test(origin)) {
+    // In Electron embedded mode or Expo local dev, allow localhost
+    if (
+      (IS_EMBEDDED && /^http:\/\/localhost(:\d+)?$/.test(origin)) ||
+      /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+)(:\d+)?$/.test(origin)
+    ) {
       return callback(null, true);
     }
     if (allowedOrigins.includes(origin) || /\.vercel\.app$/.test(origin)) {
@@ -47,7 +52,11 @@ app.use(cors({
     return callback(null, true);
   },
   credentials: true,
-}));
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-client-platform'],
+};
+
+app.use(cors(corsOptions));
 
 // ─── Logging ─────────────────────────────────────────
 if (process.env.NODE_ENV !== 'test') {

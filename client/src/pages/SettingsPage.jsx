@@ -61,7 +61,11 @@ import ImportExportModal from '../components/migration/ImportExportModal';
 
 export default function SettingsPage() {
   const navigate = useNavigate();
-  const { user, checkAuth, syncWithCloud } = useAuthStore();
+  const { user, checkAuth, syncWithCloud, updateProfile } = useAuthStore();
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileCompany, setProfileCompany] = useState(user?.company || '');
+  const [profileDepartment, setProfileDepartment] = useState(user?.department || 'Operations');
+  const [savingProfile, setSavingProfile] = useState(false);
   const { theme } = useThemeStore();
   const {
     activeFY,
@@ -128,7 +132,7 @@ export default function SettingsPage() {
     label: '',
     startDate: '',
     endDate: '',
-    prefix: 'DGR/',
+    prefix: 'INV/',
     startSequence: 1,
     paddingDigits: 3,
     suffix: '',
@@ -161,7 +165,7 @@ export default function SettingsPage() {
       label: fy.label || `FY ${fy.code}`,
       startDate: fy.startDate || '',
       endDate: fy.endDate || '',
-      prefix: fy.prefix || 'DGR/',
+      prefix: fy.prefix || 'INV/',
       startSequence: fy.startSequence || 1,
       paddingDigits: fy.paddingDigits || 3,
       suffix: fy.suffix || '',
@@ -183,7 +187,7 @@ export default function SettingsPage() {
       label: `FY ${nextCode}`,
       startDate: `${nextStart}-04-01`,
       endDate: `${nextStart + 1}-03-31`,
-      prefix: 'DGR/',
+      prefix: 'INV/',
       startSequence: 1,
       paddingDigits: 3,
       suffix: '',
@@ -470,15 +474,93 @@ export default function SettingsPage() {
             <div className={`pt-2 border-t space-y-2 text-xs ${
               theme === 'light' ? 'border-slate-100' : 'border-slate-800/80'
             }`}>
-              <div className="flex items-center justify-between text-slate-500">
-                <span className="flex items-center gap-1.5"><Building size={13} /> Company</span>
-                <span className={`font-medium ${theme === 'light' ? 'text-slate-800' : 'text-slate-200'}`}>{user?.company || 'DGR GLOBAL LOGISTICS'}</span>
+              <div className="flex items-center justify-between text-slate-500 gap-2">
+                <span className="flex items-center gap-1.5 shrink-0"><Building size={13} /> Company</span>
+                {editingProfile ? (
+                  <input
+                    type="text"
+                    value={profileCompany}
+                    onChange={(e) => setProfileCompany(e.target.value)}
+                    placeholder="Enter your company name"
+                    className={`flex-1 max-w-[180px] px-2 py-1 rounded border text-xs outline-none ${
+                      theme === 'light'
+                        ? 'bg-white border-slate-300 text-slate-900 focus:border-indigo-500'
+                        : 'bg-slate-950 border-slate-700 text-slate-100 focus:border-indigo-500'
+                    }`}
+                  />
+                ) : (
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className={`font-medium truncate ${theme === 'light' ? 'text-slate-800' : 'text-slate-200'}`}>
+                      {user?.company || 'Your Company Name'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileCompany(user?.company || '');
+                        setProfileDepartment(user?.department || 'Operations');
+                        setEditingProfile(true);
+                      }}
+                      className="p-1 rounded text-slate-400 hover:text-indigo-400 hover:bg-slate-800/50 transition-colors cursor-pointer"
+                      title="Edit Company & Department"
+                    >
+                      <Pencil size={11} />
+                    </button>
+                  </div>
+                )}
               </div>
 
-              <div className="flex items-center justify-between text-slate-500">
-                <span className="flex items-center gap-1.5"><Briefcase size={13} /> Department</span>
-                <span className={`font-medium ${theme === 'light' ? 'text-slate-800' : 'text-slate-200'}`}>{user?.department || 'Operations'}</span>
+              <div className="flex items-center justify-between text-slate-500 gap-2">
+                <span className="flex items-center gap-1.5 shrink-0"><Briefcase size={13} /> Department</span>
+                {editingProfile ? (
+                  <input
+                    type="text"
+                    value={profileDepartment}
+                    onChange={(e) => setProfileDepartment(e.target.value)}
+                    placeholder="Operations / Billing"
+                    className={`flex-1 max-w-[180px] px-2 py-1 rounded border text-xs outline-none ${
+                      theme === 'light'
+                        ? 'bg-white border-slate-300 text-slate-900 focus:border-indigo-500'
+                        : 'bg-slate-950 border-slate-700 text-slate-100 focus:border-indigo-500'
+                    }`}
+                  />
+                ) : (
+                  <span className={`font-medium ${theme === 'light' ? 'text-slate-800' : 'text-slate-200'}`}>{user?.department || 'Operations'}</span>
+                )}
               </div>
+
+              {editingProfile && (
+                <div className="flex items-center justify-end gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setEditingProfile(false)}
+                    className="px-2 py-1 rounded border border-slate-700 text-[11px] text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingProfile}
+                    onClick={async () => {
+                      setSavingProfile(true);
+                      try {
+                        await updateProfile({
+                          company: profileCompany,
+                          department: profileDepartment,
+                        });
+                        setEditingProfile(false);
+                        setSuccessMsg('Operator profile company updated!');
+                      } catch (err) {
+                        setErrorMsg(err?.response?.data?.message || err.message || 'Failed to update profile');
+                      } finally {
+                        setSavingProfile(false);
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    <Save size={11} /> {savingProfile ? 'Saving...' : 'Save'}
+                  </button>
+                </div>
+              )}
 
               {user?.email && (
                 <div className="flex items-center justify-between text-slate-500">
@@ -663,7 +745,7 @@ export default function SettingsPage() {
                 .sort((a, b) => (parseInt(a.code.split('-')[0], 10) || 0) - (parseInt(b.code.split('-')[0], 10) || 0))
                 .map((fy) => {
                   const isActive = activeFY === fy.code;
-                  const prefix = fy.prefix || 'DGR/';
+                  const prefix = fy.prefix || 'INV/';
                   const padding = parseInt(fy.paddingDigits, 10) || 3;
                   const startSeq = parseInt(fy.startSequence, 10) || 1;
                   const suffix = fy.suffix ? `/${fy.suffix}` : '';
@@ -940,7 +1022,11 @@ export default function SettingsPage() {
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                {updaterStatus?.status === 'downloading' ? (
+                {updaterStatus?.status === 'installing' ? (
+                  <span className="text-emerald-400 font-semibold flex items-center gap-1">
+                    <RotateCw size={11} className="animate-spin" /> Stopping local services and restarting to apply update...
+                  </span>
+                ) : updaterStatus?.status === 'downloading' ? (
                   <span className="text-amber-400 font-medium">
                     Downloading update v{updaterStatus?.version || ''}: {updaterStatus?.percent || 0}%...
                   </span>
@@ -993,6 +1079,26 @@ export default function SettingsPage() {
               >
                 <RotateCw size={13} />
                 Restart & Update Now
+              </Button>
+            ) : updaterStatus?.status === 'available' ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => window.electronAPI?.downloadAndRestart?.()}
+                className="text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <RotateCw size={13} />
+                Update & Restart
+              </Button>
+            ) : updaterStatus?.status === 'installing' ? (
+              <Button
+                variant="primary"
+                size="sm"
+                disabled
+                className="text-xs bg-emerald-700 text-white font-bold flex items-center gap-1.5 shadow-sm opacity-90"
+              >
+                <RotateCw size={13} className="animate-spin" />
+                Restarting...
               </Button>
             ) : (
               <Button
@@ -1190,7 +1296,7 @@ function FinancialYearEditModal({ isOpen, isAddingNew, formData, setFormData, on
 
   if (!isOpen) return null;
 
-  const prefix = formData.prefix || 'DGR/';
+  const prefix = formData.prefix || 'INV/';
   const padding = parseInt(formData.paddingDigits, 10) || 3;
   const startSeq = parseInt(formData.startSequence, 10) || 1;
   const suffix = formData.suffix ? `/${formData.suffix}` : '';
@@ -1266,7 +1372,7 @@ function FinancialYearEditModal({ isOpen, isAddingNew, formData, setFormData, on
                 type="text"
                 value={formData.prefix}
                 onChange={(e) => setFormData((p) => ({ ...p, prefix: e.target.value }))}
-                placeholder="DGR/"
+                placeholder="INV/"
                 className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded text-xs font-mono font-bold text-slate-100 focus:outline-none focus:border-indigo-500"
                 required
               />

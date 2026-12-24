@@ -40,6 +40,7 @@ import {
   HelpCircle,
   Info,
   ExternalLink,
+  ChevronLeft,
   ChevronRight,
   RefreshCw,
   PlusCircle,
@@ -64,6 +65,23 @@ import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
+const maskLicenseKey = (key) => {
+  if (!key) return 'CRGO-••••-••••-••••';
+  const parts = String(key).split('-');
+  if (parts.length >= 3) {
+    return `${parts[0]}-${parts.slice(1, -1).map(() => '••••').join('-')}-${parts[parts.length - 1]}`;
+  }
+  if (key.length <= 6) return '••••••';
+  return `${key.slice(0, 3)}••••${key.slice(-3)}`;
+};
+
+const maskEmail = (email) => {
+  if (!email || !String(email).includes('@')) return '••••••';
+  const [local, domain] = String(email).split('@');
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}${'•'.repeat(Math.max(3, Math.min(6, local.length - visible.length)))}@${domain}`;
+};
+
 export default function MasterUsersPage() {
   const { user: currentUser } = useAuthStore();
   const { theme } = useThemeStore();
@@ -74,6 +92,10 @@ export default function MasterUsersPage() {
   const [planFilter, setPlanFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [roleFilter, setRoleFilter] = useState('ALL');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
+  const [maskSensitive, setMaskSensitive] = useState(true);
+  const [revealedRows, setRevealedRows] = useState({});
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -114,7 +136,7 @@ export default function MasterUsersPage() {
     username: '',
     email: '',
     password: '',
-    company: 'DGR GLOBAL LOGISTICS',
+    company: 'Global Cargo Logistics',
     department: 'Accounts & Billing',
     phone: '',
     role: 'OPERATOR',
@@ -229,7 +251,7 @@ export default function MasterUsersPage() {
       username: '',
       email: '',
       password: '',
-      company: 'DGR GLOBAL LOGISTICS',
+      company: 'Global Cargo Logistics',
       department: 'Accounts & Billing',
       phone: '',
       role: 'OPERATOR',
@@ -602,6 +624,21 @@ Please keep your credentials secure.`;
     });
   }, [users, search, planFilter, statusFilter, roleFilter]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, planFilter, statusFilter, roleFilter, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedUsers = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredUsers.slice(start, start + pageSize);
+  }, [filteredUsers, safePage, pageSize]);
+
+  const toggleRowReveal = (userId) => {
+    setRevealedRows((prev) => ({ ...prev, [userId]: !prev[userId] }));
+  };
+
   return (
     <div className="space-y-6 animate-fade-in pb-16">
       {/* Top Header */}
@@ -752,6 +789,21 @@ Please keep your credentials secure.`;
               <option value="OPERATOR">OPERATOR</option>
               <option value="VIEWER">VIEWER</option>
             </select>
+
+            {/* Sensitive Data Masking Toggle */}
+            <button
+              type="button"
+              onClick={() => setMaskSensitive((prev) => !prev)}
+              className={`px-2.5 py-2 rounded border text-xs font-mono flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                maskSensitive
+                  ? 'bg-indigo-500/10 border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/20'
+                  : 'bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20'
+              }`}
+              title={maskSensitive ? 'Keys & Emails are masked. Click to reveal all.' : 'Keys & Emails are visible. Click to mask all.'}
+            >
+              {maskSensitive ? <EyeOff size={13} /> : <Eye size={13} />}
+              <span>{maskSensitive ? 'Masked' : 'Revealed'}</span>
+            </button>
           </div>
         </div>
       </div>
@@ -786,17 +838,24 @@ Please keep your credentials secure.`;
                   </td>
                 </tr>
               ) : (
-                filteredUsers.map((u) => {
+                paginatedUsers.map((u) => {
                   const isCurrent = currentUser?.id === u.id;
                   const isExpiring = u.daysRemaining !== null && u.daysRemaining <= 15 && u.daysRemaining > 0;
                   const isExpired = u.isExpired;
                   const isSuspended = !u.isActive || u.subscriptionStatus === 'SUSPENDED';
+                  const isRowMasked = maskSensitive && !revealedRows[u.id];
+                  const suspendedCellClass = isSuspended ? 'opacity-45 grayscale select-none' : '';
 
                   return (
-                    <tr key={u.id} className="hover:bg-slate-800/40 transition-colors group">
+                    <tr
+                      key={u.id}
+                      className={`transition-colors group ${
+                        isSuspended ? 'bg-slate-950/60' : 'hover:bg-slate-800/40'
+                      }`}
+                    >
                       {/* 1. User & Credentials — Click to open User Profile Info Modal */}
                       <td
-                        className="py-3 px-3.5 cursor-pointer"
+                        className={`py-3 px-3.5 cursor-pointer ${suspendedCellClass}`}
                         onClick={() => handleOpenInfoModal(u)}
                         title="Click to view complete user & subscription details"
                       >
@@ -810,15 +869,17 @@ Please keep your credentials secure.`;
                           <ExternalLink size={11} className="opacity-0 group-hover:opacity-100 transition-opacity text-indigo-400 ml-0.5" />
                         </div>
                         <div className="text-[11px] font-mono text-indigo-400 flex items-center gap-1 mt-0.5">
-                          <AtSign size={10} /> {u.username || u.email}
+                          <AtSign size={10} /> {u.username || (isRowMasked ? maskEmail(u.email) : u.email)}
                         </div>
                         {u.email && u.email !== u.username && (
-                          <div className="text-[10px] text-slate-400 font-mono truncate max-w-[170px]">{u.email}</div>
+                          <div className="text-[10px] text-slate-400 font-mono truncate max-w-[170px]">
+                            {isRowMasked ? maskEmail(u.email) : u.email}
+                          </div>
                         )}
                       </td>
 
                       {/* 2. Company & Dept */}
-                      <td className="py-3 px-3.5">
+                      <td className={`py-3 px-3.5 ${suspendedCellClass}`}>
                         <div className="font-medium text-slate-200">{u.company || '—'}</div>
                         <div className="text-[10px] text-slate-400">{u.department || 'Operations'}</div>
                         <div className="text-[9px] text-slate-400 font-mono mt-0.5">
@@ -827,19 +888,39 @@ Please keep your credentials secure.`;
                       </td>
 
                       {/* 3. License Key */}
-                      <td className="py-3 px-3.5">
-                        <div className="flex items-center gap-1.5">
+                      <td className={`py-3 px-3.5 ${suspendedCellClass}`}>
+                        <div className="flex items-center gap-1">
                           <span className="font-mono font-bold text-[11px] text-slate-200 px-2 py-1 rounded bg-slate-950 border border-slate-800 select-all">
-                            {u.licenseKey || 'CRGO-2026-LEGACY'}
+                            {isRowMasked
+                              ? maskLicenseKey(u.licenseKey || 'CRGO-2026-LEGACY')
+                              : u.licenseKey || 'CRGO-2026-LEGACY'}
                           </span>
+                          {maskSensitive && !isSuspended && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleRowReveal(u.id);
+                              }}
+                              className="p-1 rounded text-slate-400 hover:text-indigo-300 hover:bg-slate-800 transition-colors cursor-pointer"
+                              title={revealedRows[u.id] ? 'Hide License Key & Email' : 'Reveal License Key & Email'}
+                            >
+                              {revealedRows[u.id] ? <EyeOff size={13} /> : <Eye size={13} />}
+                            </button>
+                          )}
                           <button
                             type="button"
+                            disabled={isSuspended}
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleCopyLicenseKey(u);
+                              if (!isSuspended) handleCopyLicenseKey(u);
                             }}
-                            className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                            title="Copy License Key"
+                            className={`p-1 rounded transition-colors ${
+                              isSuspended
+                                ? 'text-slate-600 cursor-not-allowed opacity-40'
+                                : 'text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer'
+                            }`}
+                            title={isSuspended ? 'Blocked while user is suspended' : 'Copy License Key'}
                           >
                             {copiedKeyId === u.id ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
                           </button>
@@ -850,7 +931,7 @@ Please keep your credentials secure.`;
                       </td>
 
                       {/* 4. Subscription Plan */}
-                      <td className="py-3 px-3.5">
+                      <td className={`py-3 px-3.5 ${suspendedCellClass}`}>
                         <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold border bg-indigo-500/15 text-indigo-300 border-indigo-500/30">
                           {u.subscriptionPlan || 'STARTER'}
                         </span>
@@ -860,7 +941,7 @@ Please keep your credentials secure.`;
                       </td>
 
                       {/* 5. Plan Expiry & Countdown */}
-                      <td className="py-3 px-3.5 font-mono">
+                      <td className={`py-3 px-3.5 font-mono ${suspendedCellClass}`}>
                         {u.subscriptionExpiresAt ? (
                           <>
                             <div className="text-slate-200 font-medium">
@@ -868,14 +949,18 @@ Please keep your credentials secure.`;
                             </div>
                             <div
                               className={`text-[10px] font-bold ${
-                                isExpired
+                                isSuspended
+                                  ? 'text-slate-500'
+                                  : isExpired
                                   ? 'text-rose-400'
                                   : isExpiring
                                   ? 'text-amber-400 animate-pulse'
                                   : 'text-emerald-400'
                               }`}
                             >
-                              {isExpired
+                              {isSuspended
+                                ? 'PAUSED (SUSPENDED)'
+                                : isExpired
                                 ? 'EXPIRED'
                                 : u.daysRemaining !== null
                                 ? `${u.daysRemaining} days remaining`
@@ -907,22 +992,27 @@ Please keep your credentials secure.`;
                       {/* 7. Action Buttons */}
                       <td className="py-3 px-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
-                          {/* Complete User Info Button */}
+                          {/* Complete User Info / View Button — Always enabled */}
                           <button
                             type="button"
                             onClick={() => handleOpenInfoModal(u)}
-                            className="p-1.5 text-slate-400 hover:text-indigo-300 rounded hover:bg-slate-800 transition-colors cursor-pointer"
+                            className="p-1.5 text-slate-300 hover:text-indigo-300 rounded hover:bg-slate-800 transition-colors cursor-pointer"
                             title="View Full User Info & Subscription Card"
                           >
-                            <Info size={13} />
+                            <Eye size={13} />
                           </button>
 
                           {/* Copy Handover Text */}
                           <button
                             type="button"
-                            onClick={() => handleCopyClientHandover(u)}
-                            className="p-1.5 text-slate-400 hover:text-indigo-400 rounded hover:bg-slate-800 transition-colors cursor-pointer"
-                            title="Copy Full Client Handover Details (Credentials + Key)"
+                            disabled={isSuspended}
+                            onClick={() => !isSuspended && handleCopyClientHandover(u)}
+                            className={`p-1.5 rounded transition-colors ${
+                              isSuspended
+                                ? 'text-slate-600 opacity-35 cursor-not-allowed'
+                                : 'text-slate-400 hover:text-indigo-400 hover:bg-slate-800 cursor-pointer'
+                            }`}
+                            title={isSuspended ? 'Blocked while user is suspended' : 'Copy Full Client Handover Details (Credentials + Key)'}
                           >
                             {copiedHandoverId === u.id ? <Check size={13} className="text-emerald-400" /> : <Send size={13} />}
                           </button>
@@ -930,9 +1020,14 @@ Please keep your credentials secure.`;
                           {/* Quick Extend +1 Month */}
                           <button
                             type="button"
-                            onClick={() => handleQuickExtend(u, '1_MONTH')}
-                            className="px-1.5 py-1 text-[10px] font-mono text-emerald-400 hover:bg-emerald-500/10 rounded border border-emerald-500/20 transition-colors cursor-pointer"
-                            title="Quick Extend Subscription (+1 Month)"
+                            disabled={isSuspended}
+                            onClick={() => !isSuspended && handleQuickExtend(u, '1_MONTH')}
+                            className={`px-1.5 py-1 text-[10px] font-mono rounded border transition-colors ${
+                              isSuspended
+                                ? 'text-slate-600 border-slate-800 bg-slate-900/40 opacity-35 cursor-not-allowed'
+                                : 'text-emerald-400 hover:bg-emerald-500/10 border-emerald-500/20 cursor-pointer'
+                            }`}
+                            title={isSuspended ? 'Blocked while user is suspended' : 'Quick Extend Subscription (+1 Month)'}
                           >
                             +1M
                           </button>
@@ -940,9 +1035,14 @@ Please keep your credentials secure.`;
                           {/* Quick Extend +1 Year */}
                           <button
                             type="button"
-                            onClick={() => handleQuickExtend(u, '1_YEAR')}
-                            className="px-1.5 py-1 text-[10px] font-mono text-indigo-400 hover:bg-indigo-500/10 rounded border border-indigo-500/20 transition-colors cursor-pointer"
-                            title="Quick Extend Subscription (+1 Full Year)"
+                            disabled={isSuspended}
+                            onClick={() => !isSuspended && handleQuickExtend(u, '1_YEAR')}
+                            className={`px-1.5 py-1 text-[10px] font-mono rounded border transition-colors ${
+                              isSuspended
+                                ? 'text-slate-600 border-slate-800 bg-slate-900/40 opacity-35 cursor-not-allowed'
+                                : 'text-indigo-400 hover:bg-indigo-500/10 border-indigo-500/20 cursor-pointer'
+                            }`}
+                            title={isSuspended ? 'Blocked while user is suspended' : 'Quick Extend Subscription (+1 Full Year)'}
                           >
                             +1Y
                           </button>
@@ -950,9 +1050,14 @@ Please keep your credentials secure.`;
                           {/* Activity Trail */}
                           <button
                             type="button"
-                            onClick={() => handleOpenActivityModal(u)}
-                            className="p-1.5 text-slate-400 hover:text-cyan-400 rounded hover:bg-slate-800 transition-colors cursor-pointer"
-                            title="View Activity & Audit Trail"
+                            disabled={isSuspended}
+                            onClick={() => !isSuspended && handleOpenActivityModal(u)}
+                            className={`p-1.5 rounded transition-colors ${
+                              isSuspended
+                                ? 'text-slate-600 opacity-35 cursor-not-allowed'
+                                : 'text-slate-400 hover:text-cyan-400 hover:bg-slate-800 cursor-pointer'
+                            }`}
+                            title={isSuspended ? 'Blocked while user is suspended' : 'View Activity & Audit Trail'}
                           >
                             <Activity size={13} />
                           </button>
@@ -960,9 +1065,14 @@ Please keep your credentials secure.`;
                           {/* Reset Password */}
                           <button
                             type="button"
-                            onClick={() => handleOpenPasswordModal(u)}
-                            className="p-1.5 text-slate-400 hover:text-amber-400 rounded hover:bg-slate-800 transition-colors cursor-pointer"
-                            title="Reset Login Password"
+                            disabled={isSuspended}
+                            onClick={() => !isSuspended && handleOpenPasswordModal(u)}
+                            className={`p-1.5 rounded transition-colors ${
+                              isSuspended
+                                ? 'text-slate-600 opacity-35 cursor-not-allowed'
+                                : 'text-slate-400 hover:text-amber-400 hover:bg-slate-800 cursor-pointer'
+                            }`}
+                            title={isSuspended ? 'Blocked while user is suspended' : 'Reset Login Password'}
                           >
                             <KeyRound size={13} />
                           </button>
@@ -970,9 +1080,14 @@ Please keep your credentials secure.`;
                           {/* Edit User & Subscription */}
                           <button
                             type="button"
-                            onClick={() => handleOpenEditModal(u)}
-                            className="p-1.5 text-slate-400 hover:text-white rounded hover:bg-slate-800 transition-colors cursor-pointer"
-                            title="Edit User Profile & Plan"
+                            disabled={isSuspended}
+                            onClick={() => !isSuspended && handleOpenEditModal(u)}
+                            className={`p-1.5 rounded transition-colors ${
+                              isSuspended
+                                ? 'text-slate-600 opacity-35 cursor-not-allowed'
+                                : 'text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer'
+                            }`}
+                            title={isSuspended ? 'Blocked while user is suspended' : 'Edit User Profile & Plan'}
                           >
                             <Pencil size={13} />
                           </button>
@@ -985,9 +1100,9 @@ Please keep your credentials secure.`;
                               className={`p-1.5 rounded transition-colors cursor-pointer ${
                                 u.isActive
                                   ? 'text-slate-400 hover:text-rose-400 hover:bg-rose-500/10'
-                                  : 'text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10'
+                                  : 'text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30'
                               }`}
-                              title={u.isActive ? 'Suspend / Deactivate User' : 'Activate User'}
+                              title={u.isActive ? 'Suspend / Deactivate User' : 'Reactivate / Unsuspend User'}
                             >
                               <Lock size={13} />
                             </button>
@@ -1001,10 +1116,72 @@ Please keep your credentials secure.`;
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Footer */}
+        {!loading && filteredUsers.length > 0 && (
+          <div className="px-4 py-3 border-t border-slate-800 bg-slate-950/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-slate-400">
+            <div className="flex items-center gap-3">
+              <span>
+                Showing <strong className="text-slate-200">{(safePage - 1) * pageSize + 1}</strong>–
+                <strong className="text-slate-200">{Math.min(safePage * pageSize, filteredUsers.length)}</strong> of{' '}
+                <strong className="text-slate-200">{filteredUsers.length}</strong> users
+              </span>
+              <select
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                className="px-2 py-1 bg-slate-950 border border-slate-800 rounded text-[11px] text-slate-300 focus:outline-none focus:border-indigo-500"
+                title="Rows per page"
+              >
+                <option value={5}>5 / page</option>
+                <option value={10}>10 / page</option>
+                <option value={25}>25 / page</option>
+                <option value={50}>50 / page</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="px-2.5 py-1 rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer"
+              >
+                <ChevronLeft size={13} /> Prev
+              </button>
+
+              {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
+                <button
+                  key={pageNum}
+                  type="button"
+                  onClick={() => setCurrentPage(pageNum)}
+                  className={`px-2.5 py-1 rounded border text-[11px] transition-colors cursor-pointer ${
+                    pageNum === safePage
+                      ? 'bg-indigo-600 border-indigo-500 text-white font-bold'
+                      : 'border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {pageNum}
+                </button>
+              ))}
+
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="px-2.5 py-1 rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer"
+              >
+                Next <ChevronRight size={13} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ─── COMPLETE USER PROFILE & SUBSCRIPTION INFO MODAL ─────────────────── */}
-      {isInfoModalOpen && infoTargetUser && (
+      {isInfoModalOpen && infoTargetUser && (() => {
+        const isInfoSuspended = !infoTargetUser.isActive || infoTargetUser.subscriptionStatus === 'SUSPENDED';
+        const isInfoMasked = maskSensitive && !revealedRows[infoTargetUser.id];
+        return (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-md animate-fade-in overflow-y-auto"
           onClick={() => setIsInfoModalOpen(false)}
@@ -1016,7 +1193,11 @@ Please keep your credentials secure.`;
             {/* Modal Header */}
             <div className="flex items-start justify-between border-b border-slate-800 pb-4 shrink-0">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-lg bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center font-bold text-lg text-indigo-400 uppercase font-mono">
+                <div className={`w-11 h-11 rounded-lg border flex items-center justify-center font-bold text-lg uppercase font-mono ${
+                  isInfoSuspended
+                    ? 'bg-slate-800 border-slate-700 text-slate-400'
+                    : 'bg-indigo-600/20 border-indigo-500/40 text-indigo-400'
+                }`}>
                   {infoTargetUser.name.charAt(0)}
                 </div>
                 <div>
@@ -1027,8 +1208,10 @@ Please keep your credentials secure.`;
                     </span>
                   </div>
                   <p className="text-xs text-slate-400 font-mono flex items-center gap-2 mt-0.5">
-                    <span>@{infoTargetUser.username || infoTargetUser.email}</span>
-                    {infoTargetUser.email && <span>• {infoTargetUser.email}</span>}
+                    <span>@{infoTargetUser.username || (isInfoMasked ? maskEmail(infoTargetUser.email) : infoTargetUser.email)}</span>
+                    {infoTargetUser.email && (
+                      <span>• {isInfoMasked ? maskEmail(infoTargetUser.email) : infoTargetUser.email}</span>
+                    )}
                   </p>
                 </div>
               </div>
@@ -1041,22 +1224,31 @@ Please keep your credentials secure.`;
               </button>
             </div>
 
+            {isInfoSuspended && (
+              <div className="px-3.5 py-2.5 rounded border border-rose-500/30 bg-rose-500/10 text-rose-300 text-xs font-mono flex items-center justify-between gap-2 shrink-0">
+                <span className="flex items-center gap-2">
+                  <Lock size={14} className="text-rose-400 shrink-0" />
+                  Account is suspended — extensions, edits, and key actions are locked.
+                </span>
+              </div>
+            )}
+
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto space-y-4 pr-1 text-xs">
               {/* 1. Subscription & Plan Live Status Card */}
-              <div className="p-4 bg-slate-950 border border-slate-800 rounded space-y-3">
+              <div className={`p-4 bg-slate-950 border border-slate-800 rounded space-y-3 ${isInfoSuspended ? 'opacity-65' : ''}`}>
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                   <div className="font-bold text-slate-200 flex items-center gap-2">
                     <CreditCard size={15} className="text-emerald-400" />
                     <span>Current Subscription & Plan Details</span>
                   </div>
-                  {infoTargetUser.isExpired ? (
+                  {isInfoSuspended ? (
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                      SUSPENDED
+                    </span>
+                  ) : infoTargetUser.isExpired ? (
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse">
                       EXPIRED
-                    </span>
-                  ) : !infoTargetUser.isActive ? (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700">
-                      SUSPENDED
                     </span>
                   ) : (
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
@@ -1086,14 +1278,18 @@ Please keep your credentials secure.`;
                     <span className="text-[10px] text-slate-400 block uppercase font-mono">Remaining Validity</span>
                     <span
                       className={`font-bold font-mono text-xs ${
-                        infoTargetUser.isExpired
+                        isInfoSuspended
+                          ? 'text-slate-400'
+                          : infoTargetUser.isExpired
                           ? 'text-rose-400'
                           : infoTargetUser.daysRemaining <= 15
                           ? 'text-amber-400'
                           : 'text-emerald-400'
                       }`}
                     >
-                      {infoTargetUser.isExpired
+                      {isInfoSuspended
+                        ? 'Paused (Suspended)'
+                        : infoTargetUser.isExpired
                         ? 'Expired'
                         : `${infoTargetUser.daysRemaining ?? 365} Days Left`}
                     </span>
@@ -1112,24 +1308,44 @@ Please keep your credentials secure.`;
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] text-slate-400 font-mono">License Key:</span>
                     <span className="font-mono font-bold text-xs text-indigo-300 px-2 py-1 rounded bg-slate-900 border border-slate-800 select-all">
-                      {infoTargetUser.licenseKey || 'CRGO-2026-LEGACY'}
+                      {isInfoMasked
+                        ? maskLicenseKey(infoTargetUser.licenseKey || 'CRGO-2026-LEGACY')
+                        : infoTargetUser.licenseKey || 'CRGO-2026-LEGACY'}
                     </span>
+                    {maskSensitive && !isInfoSuspended && (
+                      <button
+                        type="button"
+                        onClick={() => toggleRowReveal(infoTargetUser.id)}
+                        className="p-1 rounded text-slate-400 hover:text-indigo-300 hover:bg-slate-800 transition-colors cursor-pointer"
+                        title={revealedRows[infoTargetUser.id] ? 'Hide Sensitive Info' : 'Reveal Sensitive Info'}
+                      >
+                        {revealedRows[infoTargetUser.id] ? <EyeOff size={13} /> : <Eye size={13} />}
+                      </button>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2">
                     <Button
                       variant="secondary"
                       size="sm"
-                      onClick={() => handleCopyLicenseKey(infoTargetUser)}
-                      className="text-[11px] py-1 px-2.5 rounded bg-slate-900 border border-slate-800"
+                      disabled={isInfoSuspended}
+                      onClick={() => !isInfoSuspended && handleCopyLicenseKey(infoTargetUser)}
+                      className={`text-[11px] py-1 px-2.5 rounded bg-slate-900 border border-slate-800 ${
+                        isInfoSuspended ? 'opacity-35 cursor-not-allowed pointer-events-none' : ''
+                      }`}
                     >
                       <Copy size={12} className="mr-1" /> Copy Key
                     </Button>
                     <Button
                       variant="secondary"
                       size="sm"
-                      onClick={() => handleRegenerateKey(infoTargetUser)}
-                      className="text-[11px] py-1 px-2.5 rounded text-amber-400 bg-amber-500/10 border border-amber-500/20"
+                      disabled={isInfoSuspended}
+                      onClick={() => !isInfoSuspended && handleRegenerateKey(infoTargetUser)}
+                      className={`text-[11px] py-1 px-2.5 rounded border ${
+                        isInfoSuspended
+                          ? 'text-slate-500 bg-slate-900 border-slate-800 opacity-35 cursor-not-allowed pointer-events-none'
+                          : 'text-amber-400 bg-amber-500/10 border-amber-500/20'
+                      }`}
                     >
                       <RefreshCw size={12} className="mr-1" /> Re-issue Key
                     </Button>
@@ -1138,20 +1354,23 @@ Please keep your credentials secure.`;
               </div>
 
               {/* 2. Quick Plan Extension & Renewal Section */}
-              <div className="p-4 bg-slate-950 border border-slate-800 rounded space-y-3">
+              <div className={`p-4 bg-slate-950 border border-slate-800 rounded space-y-3 ${isInfoSuspended ? 'opacity-45 grayscale pointer-events-none select-none' : ''}`}>
                 <div className="font-bold text-slate-200 flex items-center justify-between border-b border-slate-800 pb-2">
                   <div className="flex items-center gap-2">
                     <PlusCircle size={15} className="text-indigo-400" />
                     <span>Extend Plan / Add Duration</span>
                   </div>
-                  <span className="text-[10px] text-slate-400">1-click instant subscription extension</span>
+                  <span className="text-[10px] text-slate-400">
+                    {isInfoSuspended ? 'Blocked while suspended' : '1-click instant subscription extension'}
+                  </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <button
                     type="button"
-                    onClick={() => handleQuickExtend(infoTargetUser, '1_MONTH')}
-                    className="p-2.5 rounded bg-slate-900 border border-slate-800 hover:border-emerald-500/50 hover:bg-emerald-500/10 text-left transition-all cursor-pointer group"
+                    disabled={isInfoSuspended}
+                    onClick={() => !isInfoSuspended && handleQuickExtend(infoTargetUser, '1_MONTH')}
+                    className="p-2.5 rounded bg-slate-900 border border-slate-800 hover:border-emerald-500/50 hover:bg-emerald-500/10 text-left transition-all cursor-pointer group disabled:cursor-not-allowed"
                   >
                     <div className="text-xs font-bold text-slate-200 group-hover:text-emerald-400">+1 Month</div>
                     <div className="text-[10px] text-slate-400">Adds 30 days</div>
@@ -1159,8 +1378,9 @@ Please keep your credentials secure.`;
 
                   <button
                     type="button"
-                    onClick={() => handleQuickExtend(infoTargetUser, '3_MONTHS')}
-                    className="p-2.5 rounded bg-slate-900 border border-slate-800 hover:border-emerald-500/50 hover:bg-emerald-500/10 text-left transition-all cursor-pointer group"
+                    disabled={isInfoSuspended}
+                    onClick={() => !isInfoSuspended && handleQuickExtend(infoTargetUser, '3_MONTHS')}
+                    className="p-2.5 rounded bg-slate-900 border border-slate-800 hover:border-emerald-500/50 hover:bg-emerald-500/10 text-left transition-all cursor-pointer group disabled:cursor-not-allowed"
                   >
                     <div className="text-xs font-bold text-slate-200 group-hover:text-emerald-400">+3 Months</div>
                     <div className="text-[10px] text-slate-400">Adds 90 days</div>
@@ -1168,8 +1388,9 @@ Please keep your credentials secure.`;
 
                   <button
                     type="button"
-                    onClick={() => handleQuickExtend(infoTargetUser, '6_MONTHS')}
-                    className="p-2.5 rounded bg-slate-900 border border-slate-800 hover:border-emerald-500/50 hover:bg-emerald-500/10 text-left transition-all cursor-pointer group"
+                    disabled={isInfoSuspended}
+                    onClick={() => !isInfoSuspended && handleQuickExtend(infoTargetUser, '6_MONTHS')}
+                    className="p-2.5 rounded bg-slate-900 border border-slate-800 hover:border-emerald-500/50 hover:bg-emerald-500/10 text-left transition-all cursor-pointer group disabled:cursor-not-allowed"
                   >
                     <div className="text-xs font-bold text-slate-200 group-hover:text-emerald-400">+6 Months</div>
                     <div className="text-[10px] text-slate-400">Adds 180 days</div>
@@ -1177,8 +1398,9 @@ Please keep your credentials secure.`;
 
                   <button
                     type="button"
-                    onClick={() => handleQuickExtend(infoTargetUser, '1_YEAR')}
-                    className="p-2.5 rounded bg-slate-900 border border-slate-800 hover:border-indigo-500/50 hover:bg-indigo-500/10 text-left transition-all cursor-pointer group"
+                    disabled={isInfoSuspended}
+                    onClick={() => !isInfoSuspended && handleQuickExtend(infoTargetUser, '1_YEAR')}
+                    className="p-2.5 rounded bg-slate-900 border border-slate-800 hover:border-indigo-500/50 hover:bg-indigo-500/10 text-left transition-all cursor-pointer group disabled:cursor-not-allowed"
                   >
                     <div className="text-xs font-bold text-slate-200 group-hover:text-indigo-400">+1 Full Year</div>
                     <div className="text-[10px] text-slate-400">Adds 365 days</div>
@@ -1189,11 +1411,13 @@ Please keep your credentials secure.`;
                   <span className="text-[11px] text-slate-400">Terminate plan before natural expiration?</span>
                   <button
                     type="button"
+                    disabled={isInfoSuspended}
                     onClick={() => {
+                      if (isInfoSuspended) return;
                       setIsInfoModalOpen(false);
                       handleQuickCancelSubscription(infoTargetUser);
                     }}
-                    className="px-2.5 py-1 text-xs rounded font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer"
+                    className="px-2.5 py-1 text-xs rounded font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer disabled:cursor-not-allowed"
                   >
                     🚫 Cancel & Expire Plan
                   </button>
@@ -1218,7 +1442,13 @@ Please keep your credentials secure.`;
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 block uppercase font-mono">Phone Number</span>
-                    <span className="font-medium text-slate-200 font-mono">{infoTargetUser.phone || '—'}</span>
+                    <span className="font-medium text-slate-200 font-mono">
+                      {infoTargetUser.phone
+                        ? isInfoMasked
+                          ? `••••••${String(infoTargetUser.phone).slice(-4)}`
+                          : infoTargetUser.phone
+                        : '—'}
+                    </span>
                   </div>
                 </div>
 
@@ -1233,7 +1463,7 @@ Please keep your credentials secure.`;
               </div>
 
               {/* 4. Active Modular Services */}
-              <div className="p-4 bg-slate-950 border border-slate-800 rounded space-y-2.5">
+              <div className={`p-4 bg-slate-950 border border-slate-800 rounded space-y-2.5 ${isInfoSuspended ? 'opacity-50 grayscale' : ''}`}>
                 <div className="font-bold text-slate-200 text-xs border-b border-slate-800 pb-1.5 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Sliders size={14} className="text-indigo-400" />
@@ -1241,11 +1471,17 @@ Please keep your credentials secure.`;
                   </div>
                   <button
                     type="button"
+                    disabled={isInfoSuspended}
                     onClick={() => {
+                      if (isInfoSuspended) return;
                       setIsInfoModalOpen(false);
                       handleOpenEditModal(infoTargetUser);
                     }}
-                    className="text-[11px] text-indigo-400 hover:underline cursor-pointer"
+                    className={`text-[11px] ${
+                      isInfoSuspended
+                        ? 'text-slate-500 cursor-not-allowed opacity-40'
+                        : 'text-indigo-400 hover:underline cursor-pointer'
+                    }`}
                   >
                     Edit Permissions
                   </button>
@@ -1284,11 +1520,17 @@ Please keep your credentials secure.`;
                 <Button
                   variant="secondary"
                   size="sm"
+                  disabled={isInfoSuspended}
                   onClick={() => {
+                    if (isInfoSuspended) return;
                     setIsInfoModalOpen(false);
                     handleOpenActivityModal(infoTargetUser);
                   }}
-                  className="rounded text-xs bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700"
+                  className={`rounded text-xs bg-slate-800 border border-slate-700 ${
+                    isInfoSuspended
+                      ? 'text-slate-500 opacity-35 cursor-not-allowed pointer-events-none'
+                      : 'hover:bg-slate-700 text-cyan-300'
+                  }`}
                 >
                   <Activity size={13} className="mr-1" /> View Audit Trail
                 </Button>
@@ -1296,11 +1538,17 @@ Please keep your credentials secure.`;
                 <Button
                   variant="secondary"
                   size="sm"
+                  disabled={isInfoSuspended}
                   onClick={() => {
+                    if (isInfoSuspended) return;
                     setIsInfoModalOpen(false);
                     handleOpenPasswordModal(infoTargetUser);
                   }}
-                  className="rounded text-xs bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700"
+                  className={`rounded text-xs bg-slate-800 border border-slate-700 ${
+                    isInfoSuspended
+                      ? 'text-slate-500 opacity-35 cursor-not-allowed pointer-events-none'
+                      : 'hover:bg-slate-700 text-amber-300'
+                  }`}
                 >
                   <KeyRound size={13} className="mr-1" /> Reset Password
                 </Button>
@@ -1310,30 +1558,51 @@ Please keep your credentials secure.`;
                 <Button
                   variant="primary"
                   size="sm"
+                  disabled={isInfoSuspended}
                   onClick={() => {
+                    if (isInfoSuspended) return;
                     setIsInfoModalOpen(false);
                     handleOpenEditModal(infoTargetUser);
                   }}
-                  className="rounded text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
+                  className={`rounded text-xs font-semibold ${
+                    isInfoSuspended
+                      ? 'bg-slate-800 text-slate-500 opacity-35 cursor-not-allowed pointer-events-none'
+                      : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                  }`}
                 >
                   <Pencil size={13} className="mr-1" /> Edit Profile & Plan
                 </Button>
 
                 {currentUser?.id !== infoTargetUser.id && (
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={() => handleDeleteUser(infoTargetUser)}
-                    className="rounded text-xs"
-                  >
-                    <Trash2 size={13} className="mr-1" /> Deactivate
-                  </Button>
+                  isInfoSuspended ? (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        setIsInfoModalOpen(false);
+                        handleToggleStatus(infoTargetUser);
+                      }}
+                      className="rounded text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
+                    >
+                      <CheckCircle2 size={13} className="mr-1" /> Reactivate
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => handleDeleteUser(infoTargetUser)}
+                      className="rounded text-xs"
+                    >
+                      <Trash2 size={13} className="mr-1" /> Deactivate
+                    </Button>
+                  )
                 )}
               </div>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ─── CREATE / EDIT USER MODAL ───────────────────────────────────────── */}
       {isUserModalOpen && (
@@ -1401,7 +1670,7 @@ Please keep your credentials secure.`;
                     <label className={`text-[11px] font-semibold block mb-1 ${theme === 'light' ? 'text-slate-700' : 'text-slate-300'}`}>Full Name *</label>
                     <input
                       type="text"
-                      placeholder="e.g. Mayur Kadam"
+                      placeholder="e.g. Operations Lead / Manager"
                       value={userForm.name}
                       onChange={(e) => setUserForm((prev) => ({ ...prev, name: e.target.value }))}
                       required
@@ -1433,7 +1702,7 @@ Please keep your credentials secure.`;
                     <label className={`text-[11px] font-semibold block mb-1 ${theme === 'light' ? 'text-slate-700' : 'text-slate-300'}`}>Email Address (Optional)</label>
                     <input
                       type="email"
-                      placeholder="e.g. mayur@dgrlogistics.com"
+                      placeholder="e.g. user@cargologistics.com"
                       value={userForm.email}
                       onChange={(e) => setUserForm((prev) => ({ ...prev, email: e.target.value }))}
                       className={`w-full px-3 py-1.5 rounded text-xs font-mono transition-colors focus:outline-none ${
@@ -1466,7 +1735,7 @@ Please keep your credentials secure.`;
                     <label className={`text-[11px] font-semibold block mb-1 ${theme === 'light' ? 'text-slate-700' : 'text-slate-300'}`}>Company / Agency Name</label>
                     <input
                       type="text"
-                      placeholder="e.g. DGR GLOBAL LOGISTICS"
+                      placeholder="e.g. ACME GLOBAL LOGISTICS"
                       value={userForm.company}
                       onChange={(e) => setUserForm((prev) => ({ ...prev, company: e.target.value }))}
                       className={`w-full px-3 py-1.5 rounded text-xs transition-colors focus:outline-none ${

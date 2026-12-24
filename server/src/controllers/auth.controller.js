@@ -45,10 +45,13 @@ export async function login(req, res, next) {
     // Set refresh token as httpOnly cookie (30 days)
     res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS);
 
+    const isMobile = req.headers['x-client-platform'] === 'mobile';
     res.json({
       success: true,
       message: 'Login successful',
-      data: { user, accessToken },
+      data: isMobile
+        ? { user, accessToken, refreshToken }
+        : { user, accessToken },
     });
   } catch (error) {
     next(error);
@@ -128,9 +131,12 @@ export async function refresh(req, res, next) {
     // Update cookie (30 days)
     res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS);
 
+    const isMobile = req.headers['x-client-platform'] === 'mobile';
     res.json({
       success: true,
-      data: { user, accessToken },
+      data: isMobile
+        ? { user, accessToken, refreshToken }
+        : { user, accessToken },
     });
   } catch (error) {
     next(error);
@@ -189,6 +195,36 @@ export async function syncSubscription(req, res, next) {
       success: true,
       message: result.synced ? 'Subscription synchronized with website' : 'Running in offline cached mode',
       data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * PATCH /api/auth/profile
+ * Allow authenticated user to customize their own profile company / department / name
+ */
+export async function updateProfile(req, res, next) {
+  try {
+    const { company, department, name, phone } = req.body;
+    const data = {};
+    if (company !== undefined) data.company = company ? String(company).trim() : null;
+    if (department !== undefined) data.department = department ? String(department).trim() : null;
+    if (name !== undefined && String(name).trim()) data.name = String(name).trim();
+    if (phone !== undefined) data.phone = phone ? String(phone).trim() : null;
+
+    const updated = await prisma.user.update({
+      where: { id: req.user.id },
+      data,
+    });
+    const hydrated = hydrateUser(updated);
+    const { passwordHash, ...safeUser } = hydrated;
+
+    res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      data: { user: safeUser },
     });
   } catch (error) {
     next(error);

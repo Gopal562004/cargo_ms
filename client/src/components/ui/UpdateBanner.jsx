@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ArrowUpCircle, Download, RefreshCw, X, Sparkles, CheckCircle2 } from 'lucide-react';
 
 const GITHUB_REPO = 'Gopal562004/cargo_ms';
-const DEFAULT_VERSION = '1.0.6';
+const FALLBACK_VERSION = '1.0.14';
 
 /**
  * Compare two semver strings (e.g. "1.0.5" > "1.0.4")
@@ -36,7 +36,7 @@ export default function UpdateBanner({ onOpenDownloadModal }) {
       }
     } catch {}
 
-    let currentAppVersion = DEFAULT_VERSION;
+    let currentAppVersion = FALLBACK_VERSION;
 
     // 1. Electron Native Auto-Updater listener
     let unsubscribeUpdater = null;
@@ -61,6 +61,12 @@ export default function UpdateBanner({ onOpenDownloadModal }) {
             status: 'downloaded',
             percent: 100,
           });
+        } else if (data.status === 'installing') {
+          setUpdateInfo((prev) => ({
+            version: prev?.version || data.version || 'New',
+            status: 'installing',
+            percent: 100,
+          }));
         }
       });
     }
@@ -121,8 +127,21 @@ export default function UpdateBanner({ onOpenDownloadModal }) {
   };
 
   const handleAction = async () => {
+    if (updateInfo?.status === 'installing') return;
+
     if (updateInfo?.status === 'downloaded' && isElectron && window.electronAPI.quitAndInstall) {
+      setUpdateInfo((prev) => (prev ? { ...prev, status: 'installing' } : prev));
       window.electronAPI.quitAndInstall();
+      return;
+    }
+
+    if (isElectron && window.electronAPI.downloadAndRestart) {
+      setIsChecking(true);
+      try {
+        await window.electronAPI.downloadAndRestart();
+      } finally {
+        setIsChecking(false);
+      }
       return;
     }
 
@@ -162,14 +181,18 @@ export default function UpdateBanner({ onOpenDownloadModal }) {
 
           <div className="truncate">
             <span className="font-semibold text-indigo-200 mr-1.5">
-              {updateInfo.status === 'downloaded'
+              {updateInfo.status === 'installing'
+                ? 'Restarting & Installing...'
+                : updateInfo.status === 'downloaded'
                 ? 'Update Ready!'
                 : updateInfo.status === 'downloading'
                 ? 'Downloading Update...'
                 : `New Update Available (v${updateInfo.version})`}
             </span>
             <span className="text-slate-300 hidden sm:inline">
-              {updateInfo.status === 'downloaded'
+              {updateInfo.status === 'installing'
+                ? 'Stopping local services safely and restarting automatically. Your invoices are preserved.'
+                : updateInfo.status === 'downloaded'
                 ? `Version ${updateInfo.version} has been downloaded. Restart to apply.`
                 : updateInfo.status === 'downloading'
                 ? `Downloading package (${updateInfo.percent}% complete)...`
@@ -184,6 +207,11 @@ export default function UpdateBanner({ onOpenDownloadModal }) {
             <div className="flex items-center gap-2 bg-slate-950/60 px-2.5 py-1 rounded border border-slate-700/60 font-mono text-[11px] text-cyan-300">
               <RefreshCw size={11} className="animate-spin" />
               <span>{updateInfo.percent}%</span>
+            </div>
+          ) : updateInfo.status === 'installing' ? (
+            <div className="flex items-center gap-2 bg-emerald-950/60 px-2.5 py-1 rounded border border-emerald-700/60 font-mono text-[11px] text-emerald-300">
+              <RefreshCw size={11} className="animate-spin" />
+              <span>Restarting...</span>
             </div>
           ) : (
             <button
@@ -201,7 +229,7 @@ export default function UpdateBanner({ onOpenDownloadModal }) {
                 </>
               ) : isElectron ? (
                 <>
-                  <ArrowUpCircle size={12} /> Update Now
+                  <ArrowUpCircle size={12} /> Update & Restart
                 </>
               ) : (
                 <>

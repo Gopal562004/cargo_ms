@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import {
   Printer,
   Eye,
@@ -357,6 +358,43 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
     });
   }, []);
 
+  // Ensure new Tax Invoices always compute next sequence from ALL TAX_INVOICE records on the server
+  useEffect(() => {
+    if (!documentId && !initialData?.invoiceNumber) {
+      import('../../services/api').then(({ default: api }) => {
+        import('../../store/financialYearStore').then(({ useFinancialYearStore }) => {
+          const activeProfile = useFinancialYearStore.getState().getActiveFYProfile();
+          const params = new URLSearchParams();
+          if (activeProfile?.code) params.set('fy', activeProfile.code);
+          if (activeProfile?.prefix) params.set('prefix', activeProfile.prefix);
+          if (activeProfile?.paddingDigits) params.set('padding', String(activeProfile.paddingDigits));
+          if (activeProfile?.startSequence) params.set('startSequence', String(activeProfile.startSequence));
+          if (activeProfile?.suffix) params.set('suffix', activeProfile.suffix);
+
+          api.get(`/documents/next-invoice-number?${params.toString()}`)
+            .then((res) => {
+              const nextNo = res?.data?.data?.nextInvoiceNumber;
+              if (nextNo) {
+                setFormData((prev) => ({ ...prev, invoiceNumber: nextNo }));
+              }
+            })
+            .catch(() => {
+              // Fallback if offline/older server
+              api.get('/documents?documentType=TAX_INVOICE&limit=500')
+                .then((res) => {
+                  const taxDocs = res?.data?.data?.documents || res?.data?.documents || [];
+                  if (Array.isArray(taxDocs) && taxDocs.length > 0) {
+                    const nextNo = getNextInvoiceNumber(taxDocs);
+                    setFormData((prev) => ({ ...prev, invoiceNumber: nextNo }));
+                  }
+                })
+                .catch(() => {});
+            });
+        });
+      });
+    }
+  }, [documentId, initialData?.invoiceNumber]);
+
   // Recalculate item tax rates based on taxType (INTRA_STATE vs INTER_STATE)
   const applyTaxTypeToItems = (taxType, currentItems) => {
     return currentItems.map((item) => {
@@ -436,8 +474,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
       consigneeAddress: cons.consigneeAddress || buyer.buyerAddress || prev.consigneeAddress,
       consigneeState: cons.consigneeState || buyer.buyerState || prev.consigneeState,
       consigneeGstin: cons.consigneeGstin || buyer.buyerGstin || prev.consigneeGstin,
-      invoiceNumber: profile.invoiceNumber || prev.invoiceNumber,
-      invoiceDate: profile.invoiceDate || prev.invoiceDate,
+      // Never overwrite current invoiceNumber or invoiceDate when applying a template
       placeOfSupply: profile.placeOfSupply || prev.placeOfSupply,
       taxType,
       reverseCharge: profile.reverseCharge || prev.reverseCharge,
@@ -459,9 +496,19 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
     }
   };
 
+  const [showSavePresetModal, setShowSavePresetModal] = useState(false);
+  const [presetNameInput, setPresetNameInput] = useState('');
+
   const handleSaveCurrentAsPreset = () => {
-    const presetName = prompt('Enter a name for this template preset:', formData.buyerName ? `${formData.buyerName} Standard` : 'Custom Invoice Template');
+    setPresetNameInput(formData.buyerName ? `${formData.buyerName} Standard` : 'Custom Invoice Template');
+    setShowSavePresetModal(true);
+  };
+
+  const confirmSavePreset = async (e) => {
+    e?.preventDefault();
+    const presetName = presetNameInput;
     if (!presetName || !presetName.trim()) return;
+    setShowSavePresetModal(false);
 
     const payload = {
       name: presetName.trim(),
@@ -493,8 +540,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
         consigneeState: formData.consigneeState || formData.buyerState,
         consigneeGstin: formData.consigneeGstin || formData.buyerGstin,
       },
-      invoiceNumber: formData.invoiceNumber,
-      invoiceDate: formData.invoiceDate,
+      // Do not save invoiceNumber or invoiceDate into reusable templates
       placeOfSupply: formData.placeOfSupply,
       taxType: formData.taxType,
       reverseCharge: formData.reverseCharge,
@@ -512,9 +558,9 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
       items: items,
     };
 
-    saveBillingProfile(payload);
+    await saveBillingProfile(payload);
     refreshDirectories();
-    alert(`Template "${presetName.trim()}" saved successfully!`);
+    toast.success(`Template "${presetName.trim()}" saved successfully!`);
   };
 
   const handleSelectBuyer = (buyerName) => {
@@ -557,7 +603,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
 
   const handleSaveCurrentBuyer = () => {
     if (!formData.buyerName) {
-      alert('Please enter a Buyer Company Name first.');
+      toast.error('Please enter a Buyer Company Name first.');
       return;
     }
     saveBuyer({
@@ -569,12 +615,12 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
       phone: formData.contactNumber,
     });
     setSavedBuyers(getSavedBuyers());
-    alert(`Saved "${formData.buyerName}" to Customer Directory!`);
+    toast.success(`Saved "${formData.buyerName}" to Customer Directory!`);
   };
 
   const handleSaveCurrentShipper = () => {
     if (!formData.consigneeName) {
-      alert('Please enter a Destination / Shipper Name first.');
+      toast.error('Please enter a Destination / Shipper Name first.');
       return;
     }
     saveShipper({
@@ -584,7 +630,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
       gstin: formData.consigneeGstin,
     });
     setSavedShippers(getSavedShippers());
-    alert(`Saved "${formData.consigneeName}" to Destination Directory!`);
+    toast.success(`Saved "${formData.consigneeName}" to Destination Directory!`);
   };
 
   const handleItemChange = (index, field, value) => {
@@ -721,7 +767,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
 
   const handleSave = async () => {
     if (isExpired) {
-      alert(`Subscription Expired: Your plan has expired or been cancelled. Creating and saving documents is locked. Please contact your administrator to renew.`);
+      toast.error('Subscription Expired: Your plan has expired or been cancelled. Creating and saving documents is locked. Please contact your administrator to renew.');
       return;
     }
     setLoading(true);
@@ -766,7 +812,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
 
       navigate('/billing');
     } catch (err) {
-      alert('Failed to save document: ' + err.message);
+      toast.error('Failed to save document: ' + err.message);
     } finally {
       setLoading(false);
     }
@@ -774,7 +820,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
 
   const handleSaveAndPrint = async () => {
     if (isExpired) {
-      alert(`Subscription Expired: Your plan has expired or been cancelled. Creating and saving documents is locked. Please contact your administrator to renew.`);
+      toast.error('Subscription Expired: Your plan has expired or been cancelled. Creating and saving documents is locked. Please contact your administrator to renew.');
       return;
     }
     setLoading(true);
@@ -823,7 +869,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
         return;
       }
     } catch (err) {
-      alert('Failed to save and print invoice: ' + err.message);
+      toast.error('Failed to save and print invoice: ' + err.message);
     } finally {
       setLoading(false);
     }
@@ -836,7 +882,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
       const dlNumber = currentDocument?.documentNumber || formData.invoiceNumber || 'Tax_Invoice';
       await downloadDocumentPDF(documentId, `${dlNumber}.pdf`);
     } catch (err) {
-      alert('Error downloading PDF: ' + err.message);
+      toast.error('Error downloading PDF: ' + err.message);
     } finally {
       setDownloadingPdf(false);
     }
@@ -1091,7 +1137,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
                   <span>Company Logo & Branding</span>
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Upload a custom PNG/JPG logo to show on the top-left of the Tax Invoice, or use the default DGR logo.
+                  Upload a custom PNG/JPG logo to show on the top-left of the Tax Invoice, or use the default monogram logo.
                 </p>
               </div>
 
@@ -1113,7 +1159,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
                     className="px-2.5 py-1.5 bg-slate-800 hover:bg-rose-900/40 text-slate-400 hover:text-rose-300 rounded text-xs border border-slate-700 transition-colors"
                     onClick={handleRemoveLogo}
                   >
-                    Reset to Default DGR Logo
+                    Reset to Default Logo
                   </button>
                 )}
               </div>
@@ -1129,19 +1175,19 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
                   />
                 ) : (
                   <div className="w-12 h-12 rounded-full border border-slate-700 flex items-center justify-center font-bold text-xs text-slate-300 font-mono">
-                    DGR
+                    INV
                   </div>
                 )}
               </div>
 
               <div className="text-xs space-y-0.5">
                 <div className="font-semibold text-slate-200">
-                  {formData.companyLogo ? 'Custom Logo Active' : 'Default DGR Vector Logo'}
+                  {formData.companyLogo ? 'Custom Logo Active' : 'Default Monogram Logo'}
                 </div>
                 <div className="text-slate-400 text-[11px]">
                   {formData.companyLogo
                     ? 'This image will be rendered at the top-left header of the printed PDF invoice.'
-                    : 'The standard circular DGR logo will be drawn on the invoice PDF.'}
+                    : 'The standard circular company monogram will be drawn on the invoice PDF.'}
                 </div>
               </div>
             </div>
@@ -1159,7 +1205,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
                 label="Invoice Number *"
                 value={formData.invoiceNumber}
                 onChange={(e) => handleFieldChange('invoiceNumber', e.target.value)}
-                placeholder="e.g. DGR/0466/26-27"
+                placeholder="e.g. INV/001/26-27"
                 required
               />
               <Input
@@ -1236,7 +1282,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
                 label="Transport Name / Vehicle #"
                 value={formData.transportName}
                 onChange={(e) => handleFieldChange('transportName', e.target.value)}
-                placeholder="e.g. Sai Warehouse & Transport / MH-04-XX-1234"
+                placeholder="e.g. Horizon Logistics / MH-04-XX-1234"
               />
               <Input
                 label="Paid / To-Paid"
@@ -1249,13 +1295,13 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
                 label="Reference Name"
                 value={formData.referenceName}
                 onChange={(e) => handleFieldChange('referenceName', e.target.value)}
-                placeholder="e.g. Mayur Kadam"
+                placeholder="e.g. Operations Coordinator"
               />
               <Input
                 label="Contact Number"
                 value={formData.contactNumber}
                 onChange={(e) => handleFieldChange('contactNumber', e.target.value)}
-                placeholder="e.g. 9028345261"
+                placeholder="e.g. +91 98000 00000"
               />
               <Input
                 label="Copy Type Label"
@@ -1317,7 +1363,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
                 label="Buyer Company Name *"
                 value={formData.buyerName}
                 onChange={(e) => handleFieldChange('buyerName', e.target.value)}
-                placeholder="e.g. TAKAI CHEMTECH / DGR GLOBAL LOGISTICS"
+                placeholder="e.g. ACME CHEMICALS / METRO LOGISTICS"
                 required
               />
               <div className="flex flex-col gap-1">
@@ -1341,7 +1387,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
                   label="GSTIN / UIN"
                   value={formData.buyerGstin}
                   onChange={(e) => handleFieldChange('buyerGstin', e.target.value.toUpperCase())}
-                  placeholder="27AAMCT0922D1Z1"
+                  placeholder="27AAAAA0000A1Z5"
                 />
               </div>
             </div>
@@ -1412,7 +1458,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
                 label="Consignee / Destination Name"
                 value={formData.consigneeName}
                 onChange={(e) => handleFieldChange('consigneeName', e.target.value)}
-                placeholder="e.g. Sai Warehouse & Transport / Bhiwandi"
+                placeholder="e.g. Horizon Warehousing / Bhiwandi"
               />
               <div className="flex flex-col gap-1">
                 <label className="text-xs text-slate-400 font-medium">Delivery Address</label>
@@ -1435,7 +1481,7 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
                   label="GSTIN / UIN"
                   value={formData.consigneeGstin}
                   onChange={(e) => handleFieldChange('consigneeGstin', e.target.value.toUpperCase())}
-                  placeholder="27AAMCT0922D1Z1"
+                  placeholder="27AAAAA0000A1Z5"
                 />
               </div>
             </div>
@@ -1674,6 +1720,44 @@ export default function TaxInvoiceEditor({ documentId, initialData, currentDocum
           documentId={documentId}
           title={`Tax Invoice ${formData.invoiceNumber || ''}`}
         />
+      )}
+      {/* Save as Template Modal */}
+      {showSavePresetModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 print:hidden">
+          <form
+            onSubmit={confirmSavePreset}
+            className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-lg shadow-2xl p-5 space-y-4"
+          >
+            <h3 className="text-sm font-bold text-slate-100">Save as Invoice Template</h3>
+            <p className="text-xs text-slate-400">
+              Enter a name for this template preset so you can reuse it later.
+            </p>
+            <input
+              type="text"
+              autoFocus
+              value={presetNameInput}
+              onChange={(e) => setPresetNameInput(e.target.value)}
+              placeholder="e.g. DGR Global Standard"
+              className="w-full px-3 py-2 text-xs rounded bg-slate-950 border border-slate-700 text-slate-100 focus:outline-none focus:border-indigo-500"
+              required
+            />
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowSavePresetModal(false)}
+                className="px-3 py-1.5 text-xs rounded border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-3 py-1.5 text-xs font-semibold rounded bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer"
+              >
+                Save Template
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );

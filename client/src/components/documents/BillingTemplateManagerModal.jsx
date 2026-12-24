@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import {
   Bookmark,
   Zap,
@@ -27,12 +29,15 @@ import {
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import GstRateSelect from '../ui/GstRateSelect';
+import ConfirmDialog from '../ui/ConfirmDialog';
 import useBodyScrollLock from '../../hooks/useBodyScrollLock';
 
 export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectTemplate }) {
   useBodyScrollLock(Boolean(isOpen));
+  const navigate = useNavigate();
 
   const [profiles, setProfiles] = useState([]);
+  const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const [buyers, setBuyers] = useState([]);
   const [shippers, setShippers] = useState([]);
   const [editingProfile, setEditingProfile] = useState(null);
@@ -44,13 +49,13 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
     name: '',
     category: 'Full Invoice Template',
     companyLogo: null,
-    companyName: 'DGR PACKAGING COMPANY',
-    companyAddress: 'SHOP NO.2, OPP. BLUE DART, NEAR, SAHAR CARGO COMPLEX, ANDHERI (E)',
+    companyName: 'STANDARD PACKAGING CO',
+    companyAddress: 'CARGO COMPLEX, SAHAR ROAD, ANDHERI (E)',
     companyCityPin: 'MUMBAI - 400 099',
-    companyPan: 'CBKPK7600K',
-    companyGstin: '27CBKPK7600K1ZE',
-    companyTel: '022 - 26828108',
-    companyEmail: 'dgrpackaging@gmail.com',
+    companyPan: 'ABCDE1234F',
+    companyGstin: '27ABCDE1234F1Z5',
+    companyTel: '022 - 28000000',
+    companyEmail: 'billing@company.com',
     invoiceNumber: '',
     invoiceDate: '',
     placeOfSupply: 'Maharashtra (27)',
@@ -74,10 +79,10 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
     consigneeState: 'Maharashtra (27)',
     consigneeGstin: '',
     bankName: 'HDFC BANK LTD',
-    accountNumber: '06687630000070',
-    ifscCode: 'HDFC0003126',
+    accountNumber: '9876XXXXX0012',
+    ifscCode: 'HDFC0000XXX',
     swiftCode: 'HDFCINBBXXX',
-    branchName: 'MAHAD-4',
+    branchName: 'AIRPORT CARGO ROAD',
     termsAndConditions: 'Goods once sold will not be taken back.\nInterest @ 18% p.a. will be charged if payment is not made within stipulated time.\nDiscrepancy if any, in billed item must be communicated within 7 Days.\nSubject to \'Maharashtra\' Jurisdiction only.',
     items: [
       { sn: 1, description: 'UN APPROVED BOX X3', subText: '', hsnCode: '48191010', qty: 1, unit: 'Pcs', price: 110, gstRate: 5, cgstRate: 2.5, sgstRate: 2.5, igstRate: 0 },
@@ -113,13 +118,13 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
       name: '',
       category: 'Full Invoice Template',
       companyLogo: null,
-      companyName: 'DGR PACKAGING COMPANY',
-      companyAddress: 'SHOP NO.2, OPP. BLUE DART, NEAR, SAHAR CARGO COMPLEX, ANDHERI (E)',
+      companyName: 'STANDARD PACKAGING CO',
+      companyAddress: 'CARGO COMPLEX, SAHAR ROAD, ANDHERI (E)',
       companyCityPin: 'MUMBAI - 400 099',
-      companyPan: 'CBKPK7600K',
-      companyGstin: '27CBKPK7600K1ZE',
-      companyTel: '022 - 26828108',
-      companyEmail: 'dgrpackaging@gmail.com',
+      companyPan: 'ABCDE1234F',
+      companyGstin: '27ABCDE1234F1Z5',
+      companyTel: '022 - 28000000',
+      companyEmail: 'billing@company.com',
       invoiceNumber: '',
       invoiceDate: '',
       placeOfSupply: 'Maharashtra (27)',
@@ -143,10 +148,10 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
       consigneeState: 'Maharashtra (27)',
       consigneeGstin: '',
       bankName: 'HDFC BANK LTD',
-      accountNumber: '06687630000070',
-      ifscCode: 'HDFC0003126',
+      accountNumber: '9876XXXXX0012',
+      ifscCode: 'HDFC0000XXX',
       swiftCode: 'HDFCINBBXXX',
-      branchName: 'MAHAD-4',
+      branchName: 'AIRPORT CARGO ROAD',
       termsAndConditions: `1. Goods once sold will not be taken back.\n2. Interest @ 18% p.a. will be charged if the payment is not made within the stipulated time.\n3. Discrepancy if any, in billed item must be communicated within 7 days.\n4. Subject to 'Maharashtra' Jurisdiction only.`,
       items: [
         { sn: 1, description: 'UN APPROVED BOX X3', subText: '', hsnCode: '48191010', qty: 1, unit: 'Pcs', price: 110, gstRate: 5, cgstRate: 2.5, sgstRate: 2.5, igstRate: 0 },
@@ -264,10 +269,10 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
     });
   };
 
-  const handleSaveForm = (e) => {
+  const handleSaveForm = async (e) => {
     e.preventDefault();
     if (!formData.name) {
-      alert('Please enter a Template / Preset Name.');
+      toast.error('Please enter a Template / Preset Name.');
       return;
     }
 
@@ -320,17 +325,23 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
       items: formData.items,
     };
 
-    saveBillingProfile(payload);
-    loadProfiles();
+    await saveBillingProfile(payload);
+    await loadProfiles();
     setIsCreating(false);
     setEditingProfile(null);
+    toast.success(`Template "${formData.name}" saved!`);
   };
 
   const handleDelete = (id) => {
-    if (window.confirm('Delete this custom template?')) {
-      deleteBillingProfile(id);
-      loadProfiles();
-    }
+    setDeleteConfirmId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteConfirmId) return;
+    await deleteBillingProfile(deleteConfirmId);
+    setDeleteConfirmId(null);
+    await loadProfiles();
+    toast.success('Template deleted.');
   };
 
   return (
@@ -355,14 +366,16 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
           <div className="flex items-center gap-2">
             {!isCreating && (
               <>
-                <a
-                  href="/billing/templates"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-2.5 py-1.5 rounded text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold transition-colors flex items-center gap-1"
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    navigate('/billing/templates');
+                  }}
+                  className="px-2.5 py-1.5 rounded text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold transition-colors flex items-center gap-1 cursor-pointer"
                 >
                   <span>Open Full Directory</span>
-                </a>
+                </button>
                 <Button size="sm" variant="primary" onClick={handleStartCreate} className="rounded text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">
                   <Plus size={13} className="mr-1 inline" /> New Template
                 </Button>
@@ -413,7 +426,7 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
                       <div className="text-xs space-y-1 text-slate-300 pt-1 border-t border-slate-800/80">
                         <div>
                           <span className="text-slate-500 font-medium">Issuer: </span>
-                          <span className="font-semibold text-slate-200">{comp.companyName || 'DGR PACKAGING COMPANY'}</span>
+                          <span className="font-semibold text-slate-200">{comp.companyName || 'STANDARD PACKAGING CO'}</span>
                         </div>
                         <div>
                           <span className="text-slate-500 font-medium">Billed To: </span>
@@ -470,7 +483,7 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input
                     label="Template / Preset Name *"
-                    placeholder="e.g. INV DGR-0466 (PDF Standard)"
+                    placeholder="e.g. INV-0466 (Standard Invoice)"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     required
@@ -656,7 +669,7 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
                       />
                       <Input
                         label="Contact Number"
-                        placeholder="e.g. +91 9326392294"
+                        placeholder="e.g. +91 98000 00000"
                         value={formData.contactNumber}
                         onChange={(e) => setFormData({ ...formData, contactNumber: e.target.value })}
                       />
@@ -702,7 +715,7 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
                     </div>
                     <Input
                       label="Buyer Company Name *"
-                      placeholder="e.g. DGR GLOBAL LOGISTICS"
+                      placeholder="e.g. ACME GLOBAL LOGISTICS"
                       value={formData.buyerName}
                       onChange={(e) => setFormData({ ...formData, buyerName: e.target.value })}
                       required
@@ -712,7 +725,7 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
                       <textarea
                         rows={3}
                         className="w-full p-2 bg-slate-900 border border-slate-800 rounded text-xs text-slate-200"
-                        placeholder="e.g. GROUND FLOOR ROOM -003\nG M NAGAR NARANGI BAYPASS ROAD\nVIRAR EAST VASAI VIRAR PALGHAR -401305"
+                        placeholder="e.g. AIR CARGO TERMINAL COMPLEX, GATE NO. XX\nSAHAR ROAD, ANDHERI EAST\nMUMBAI - 400099"
                         value={formData.buyerAddress}
                         onChange={(e) => setFormData({ ...formData, buyerAddress: e.target.value })}
                       />
@@ -781,7 +794,7 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
                     </div>
                     <Input
                       label="Destination Name"
-                      placeholder="e.g. DGR GLOBAL LOGISTICS"
+                      placeholder="e.g. ACME GLOBAL LOGISTICS"
                       value={formData.consigneeName}
                       onChange={(e) => setFormData({ ...formData, consigneeName: e.target.value })}
                     />
@@ -967,6 +980,15 @@ export default function BillingTemplateManagerModal({ isOpen, onClose, onSelectT
           )}
         </div>
       </div>
+      <ConfirmDialog
+        isOpen={Boolean(deleteConfirmId)}
+        onClose={() => setDeleteConfirmId(null)}
+        onConfirm={confirmDelete}
+        title="Delete Template"
+        message="Are you sure you want to delete this custom template?"
+        confirmText="Delete"
+        variant="danger"
+      />
     </div>
   );
 }

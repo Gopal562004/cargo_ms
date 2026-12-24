@@ -39,30 +39,141 @@ function autoGenerateNumber(documentType, data = {}) {
 }
 
 /**
+ * Compute the next sequential SALES Tax Invoice number by scanning ALL records
+ * in the database (no 100-row cap), including CANCELLED ones so issued GST
+ * numbers are never accidentally reused.
+ */
+export async function computeNextInvoiceNumber(userId, options = {}) {
+  const now = new Date();
+  const currentMonth = now.getMonth();
+  const fullYear = now.getFullYear();
+  const defaultStartYear = currentMonth >= 3 ? fullYear : fullYear - 1;
+  const defaultFy = `${defaultStartYear}-${(defaultStartYear + 1).toString().slice(-2)}`;
+
+  const fyStr = (options.fy && String(options.fy).trim()) || defaultFy;
+  const configuredPrefix = (options.prefix && String(options.prefix).trim()) || 'INV/';
+  const padding = Math.max(1, parseInt(options.padding, 10) || 3);
+  const baseStartSeq = Math.max(1, parseInt(options.startSequence, 10) || 1);
+  const suffix = options.suffix ? `/${String(options.suffix).trim().replace(/^\/+|\/+$/g, '')}` : '';
+
+  const allTaxInvoices = await prisma.document.findMany({
+    where: {
+      documentType: 'TAX_INVOICE',
+      createdById: userId,
+    },
+    select: {
+      documentNumber: true,
+      title: true,
+      status: true,
+      data: true,
+    },
+  });
+
+  const activeSalesInvoices = allTaxInvoices.filter((doc) => {
+    const d = parseJsonField(doc.data, {});
+    const isPurchase =
+      d?.invoiceKind === 'PURCHASE' ||
+      d?.isPurchase === true ||
+      (doc.title || '').toLowerCase().includes('purchase');
+    return !isPurchase;
+  });
+
+  const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const fyShort = fyStr.length === 7 ? fyStr.slice(2, 4) + '-' + fyStr.slice(5) : fyStr;
+  const escapedFy = escapeRegex(fyStr);
+  const escapedFyShort = escapeRegex(fyShort);
+  const escapedPrefix = escapeRegex(configuredPrefix);
+
+  let maxSeq = baseStartSeq - 1;
+  let effectivePrefix = configuredPrefix;
+
+  const configuredPattern = new RegExp(`${escapedPrefix}(\\d+).*?(${escapedFy}|${escapedFyShort})`, 'i');
+  for (const doc of activeSalesInvoices) {
+    const d = parseJsonField(doc.data, {});
+    const invNo = String(doc.documentNumber || d?.invoiceNumber || '').trim();
+    const match = invNo.match(configuredPattern);
+    if (match) {
+      const seq = parseInt(match[1], 10);
+      if (!isNaN(seq) && seq > maxSeq) {
+        maxSeq = seq;
+      }
+    }
+  }
+
+  // Auto-detect prefix if user has an existing series with a different prefix (e.g. DGR/025/2026-27)
+  if (maxSeq === baseStartSeq - 1) {
+    const anyPrefixPattern = new RegExp(`^([A-Z0-9-]+\\/)(\\d+).*?(${escapedFy}|${escapedFyShort})`, 'i');
+    for (const doc of activeSalesInvoices) {
+      const d = parseJsonField(doc.data, {});
+      const invNo = String(doc.documentNumber || d?.invoiceNumber || '').trim();
+      const match = invNo.match(anyPrefixPattern);
+      if (match) {
+        const seq = parseInt(match[2], 10);
+        if (!isNaN(seq) && seq > maxSeq) {
+          maxSeq = seq;
+          effectivePrefix = match[1];
+        }
+      }
+    }
+  }
+
+  const nextSeq = maxSeq + 1;
+  const paddedSeq = String(nextSeq).padStart(padding, '0');
+  const nextNumber = `${effectivePrefix}${paddedSeq}/${fyStr}${suffix}`;
+
+  return {
+    nextInvoiceNumber: nextNumber,
+    sequence: nextSeq,
+    prefix: effectivePrefix,
+    fy: fyStr,
+    totalScanned: activeSalesInvoices.length,
+  };
+}
+
+/**
  * Create a new document.
  */
 export async function createDocument({ documentType, title, documentNumber, data, packages }, userId) {
   const category = getCategoryFromType(documentType);
 
   let docNumber = documentNumber || data?.invoiceNumber;
+  if (typeof docNumber === 'string') {
+    docNumber = docNumber.trim();
+  }
+
   if (!docNumber) {
     if (documentType === 'TAX_INVOICE') {
-      const now = new Date();
-      const currentMonth = now.getMonth();
-      const fullYear = now.getFullYear();
-      const startYear = currentMonth >= 3 ? fullYear : fullYear - 1;
-      const endYearShort = (startYear + 1).toString().slice(-2);
-      const fyStr = `${startYear}-${endYearShort}`;
-
-      const count = await prisma.document.count({
-        where: { documentType: 'TAX_INVOICE', createdById: userId },
-      });
-      const seqStr = (count + 1).toString().padStart(3, '0');
-      docNumber = `DGR/${seqStr}/${fyStr}`;
+      const nextInfo = await computeNextInvoiceNumber(userId);
+      docNumber = nextInfo.nextInvoiceNumber;
     } else {
       docNumber = autoGenerateNumber(documentType, data);
     }
+  } else if (documentType === 'TAX_INVOICE') {
+    // Prevent accidentally creating a duplicate active sales invoice number
+    const isPurchase = data?.invoiceKind === 'PURCHASE' || data?.isPurchase === true;
+    if (!isPurchase) {
+      const duplicate = await prisma.document.findFirst({
+        where: {
+          createdById: userId,
+          documentType: 'TAX_INVOICE',
+          documentNumber: docNumber,
+          status: { not: 'CANCELLED' },
+        },
+        select: { id: true, data: true },
+      });
+      if (duplicate) {
+        const dupData = parseJsonField(duplicate.data, {});
+        if (dupData?.invoiceKind !== 'PURCHASE' && dupData?.isPurchase !== true) {
+          throw new AppError(
+            `Invoice number "${docNumber}" already exists. Please use a unique invoice number.`,
+            409
+          );
+        }
+      }
+    }
   }
+
+  const finalData = documentType === 'TAX_INVOICE' ? { ...(data || {}), invoiceNumber: docNumber } : (data || {});
 
   const document = await prisma.document.create({
     data: {
@@ -70,7 +181,7 @@ export async function createDocument({ documentType, title, documentNumber, data
       category,
       title: title || `${DOCUMENT_TYPES[documentType]?.name || documentType} - ${docNumber}`,
       documentNumber: docNumber,
-      data: dehydrateDocumentData(data || {}),
+      data: dehydrateDocumentData(finalData),
       createdById: userId,
       statusHistory: {
         create: {
@@ -183,8 +294,8 @@ export async function updateDocument(id, userId, updateData) {
     throw new AppError('Document not found', 404);
   }
 
-  // Only allow editing DRAFT and VALIDATED documents for non-tax-invoices
-  if (existing.documentType !== 'TAX_INVOICE' && !['DRAFT', 'VALIDATED'].includes(existing.status)) {
+  // Only allow editing non-cancelled documents
+  if (existing.documentType !== 'TAX_INVOICE' && existing.status === 'CANCELLED') {
     throw new AppError(`Cannot edit document in ${existing.status} status`, 400);
   }
 
@@ -267,17 +378,8 @@ export async function deleteDocument(id, userId) {
     },
   });
 
-  // Also delete corresponding local disk archive files (.pdf and .json) if they exist
-  if (existing.documentNumber) {
-    try {
-      const { deleteLocalDocumentFiles } = await import('./localStorage.service.js');
-      await deleteLocalDocumentFiles(existing.documentNumber);
-    } catch (err) {
-      console.warn('[LocalStorage] Could not delete local files on delete:', err.message);
-    }
-  }
-
-  return { message: 'Document soft-deleted successfully' };
+  // Preserve local disk archive files (.pdf and .json) on soft-delete so GST records remain recoverable
+  return { message: 'Document soft-deleted (archived) successfully' };
 }
 
 /**

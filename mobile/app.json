@@ -1,0 +1,87 @@
+{
+  "expo": {
+    "name": "CargoHub",
+    "slug": "cargoms-mobile",
+    "owner": "gopalgawas_5",
+    "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "cargoms",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.cargoms.mobile"
+    },
+    "android": {
+      "package": "com.cargoms.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#0a0e1a",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 5
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-sharing",
+      "expo-font",
+      "expo-quick-actions",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "CargoHubStats",
+              "label": "CargoHub Revenue & Docs",
+              "description": "Live sales revenue, total documents, and draft count",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "updatePeriodMillis": 1800000,
+              "resizeMode": "horizontal|vertical"
+            },
+            {
+              "name": "CargoHubQuickActions",
+              "label": "CargoHub Quick Actions",
+              "description": "One-tap buttons for Invoice, MAWB, Docs, and Billing",
+              "minWidth": "250dp",
+              "minHeight": "56dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 1,
+              "updatePeriodMillis": 1800000,
+              "resizeMode": "horizontal"
+            },
+            {
+              "name": "CargoHubRecentDocs",
+              "label": "CargoHub Recent Documents",
+              "description": "Shows your latest 3 invoices and cargo documents",
+              "minWidth": "250dp",
+              "minHeight": "160dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 3,
+              "updatePeriodMillis": 1800000,
+              "resizeMode": "horizontal|vertical"
+            }
+          ]
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d88bc649-2994-4594-9f23-a2c9716bb485"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d88bc649-2994-4594-9f23-a2c9716bb485"
+    }
+  }
+}

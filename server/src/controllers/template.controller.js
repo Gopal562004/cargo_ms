@@ -2,6 +2,14 @@ import { AppError } from '../middleware/error.middleware.js';
 import prisma from '../config/database.js';
 import { hydrateTemplate, hydrateTemplates, dehydrateDocumentData, parseJsonField } from '../utils/sqlite-helpers.js';
 
+function sanitizeTemplateData(rawData) {
+  const data = rawData && typeof rawData === 'object' ? { ...rawData } : {};
+  // Templates must NEVER freeze a specific invoice's number or date
+  delete data.invoiceNumber;
+  delete data.invoiceDate;
+  return data;
+}
+
 /**
  * POST /api/templates
  * Create a template from scratch or from an existing document.
@@ -10,15 +18,15 @@ export async function createTemplate(req, res, next) {
   try {
     const { id, name, description, documentType = 'TAX_INVOICE', data, fromDocumentId, isDefault } = req.body;
 
-    let templateData = data || {};
+    let templateData = sanitizeTemplateData(data);
 
-    // If creating from an existing document, copy its data
+    // If creating from an existing document, copy its data without invoice number/date
     if (fromDocumentId) {
       const doc = await prisma.document.findFirst({
         where: { id: fromDocumentId, createdById: req.user.id },
       });
       if (!doc) throw new AppError('Source document not found', 404);
-      templateData = parseJsonField(doc.data, {});
+      templateData = sanitizeTemplateData(parseJsonField(doc.data, {}));
     }
 
     // Check if updating existing template with same ID
@@ -111,10 +119,16 @@ export async function updateTemplate(req, res, next) {
     const existingData = parseJsonField(existing.data, {});
     if (existingData?.isDeleted) throw new AppError('Template not found', 404);
 
-    const updatePayload = { ...req.body };
-    if (updatePayload.data !== undefined) {
-      updatePayload.data = dehydrateDocumentData(updatePayload.data);
+    // Allow-list updatable fields so arbitrary payload keys cannot corrupt records
+    const updatePayload = {};
+    if (req.body.name !== undefined) updatePayload.name = req.body.name;
+    if (req.body.description !== undefined) updatePayload.description = req.body.description;
+    if (req.body.documentType !== undefined) updatePayload.documentType = req.body.documentType;
+    if (req.body.isDefault !== undefined) updatePayload.isDefault = Boolean(req.body.isDefault);
+    if (req.body.data !== undefined) {
+      updatePayload.data = dehydrateDocumentData(sanitizeTemplateData(req.body.data));
     }
+
     const template = await prisma.template.update({
       where: { id: req.params.id },
       data: updatePayload,

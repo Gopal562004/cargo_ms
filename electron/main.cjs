@@ -373,6 +373,36 @@ function sendToRenderer(channel, data) {
   }
 }
 
+// Flag set when user explicitly requests seamless one-click "Update & Restart"
+let pendingAutoInstallAfterDownload = false;
+let isCleanlyExiting = false;
+
+async function performSilentRestartAndInstall() {
+  if (IS_DEV) {
+    return { success: false, isDev: true, message: 'Auto-install runs only in packaged builds.' };
+  }
+  console.log('[AutoUpdater] Preparing silent install & auto-restart...');
+  sendToRenderer('updater:status', {
+    status: 'installing',
+    message: 'Stopping local services and restarting to apply update...',
+  });
+
+  app.isQuitting = true;
+  isCleanlyExiting = true;
+
+  try {
+    await stopEmbeddedServer();
+  } catch (err) {
+    console.warn('[AutoUpdater] Warning while stopping embedded server:', err?.message || err);
+  }
+
+  // Defer slightly so IPC message reaches renderer before exit; silent=true, forceRunAfter=true
+  setTimeout(() => {
+    autoUpdater.quitAndInstall(true, true);
+  }, 150);
+  return { success: true };
+}
+
 function setupAutoUpdater() {
   autoUpdater.logger = console;
   autoUpdater.autoDownload = true;
@@ -393,6 +423,7 @@ function setupAutoUpdater() {
   });
 
   autoUpdater.on('update-not-available', (info) => {
+    pendingAutoInstallAfterDownload = false;
     console.log('[AutoUpdater] Application is up-to-date.');
     sendToRenderer('updater:status', {
       status: 'not-available',
@@ -416,9 +447,14 @@ function setupAutoUpdater() {
       status: 'downloaded',
       version: info?.version,
     });
+    if (pendingAutoInstallAfterDownload) {
+      pendingAutoInstallAfterDownload = false;
+      performSilentRestartAndInstall();
+    }
   });
 
   autoUpdater.on('error', (err) => {
+    pendingAutoInstallAfterDownload = false;
     console.warn('[AutoUpdater] Error checking/downloading update:', err?.message || err);
     sendToRenderer('updater:status', {
       status: 'error',
@@ -444,10 +480,30 @@ ipcMain.handle('updater:check', async () => {
   }
 });
 
-ipcMain.handle('updater:quitAndInstall', () => {
-  if (!IS_DEV) {
-    autoUpdater.quitAndInstall();
+// One-click download & automatic restart (no extra clicks required)
+ipcMain.handle('updater:downloadAndRestart', async () => {
+  if (IS_DEV) {
+    return {
+      success: true,
+      isDev: true,
+      message: 'Running in development mode. Auto-update activates in the packaged installer (.exe).',
+    };
   }
+  try {
+    pendingAutoInstallAfterDownload = true;
+    const result = await autoUpdater.checkForUpdates();
+    if (!result?.updateInfo) {
+      pendingAutoInstallAfterDownload = false;
+    }
+    return { success: true, updateInfo: result?.updateInfo };
+  } catch (err) {
+    pendingAutoInstallAfterDownload = false;
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle('updater:quitAndInstall', async () => {
+  return performSilentRestartAndInstall();
 });
 
 // ─── App Lifecycle ───────────────────────────────────
@@ -482,7 +538,14 @@ app.on('window-all-closed', () => {
   }
 });
 
-app.on('before-quit', async () => {
+app.on('before-quit', (event) => {
   app.isQuitting = true;
-  await stopEmbeddedServer();
+  if (isCleanlyExiting) return;
+  event.preventDefault();
+  isCleanlyExiting = true;
+  stopEmbeddedServer()
+    .catch(() => {})
+    .finally(() => {
+      app.quit();
+    });
 });
