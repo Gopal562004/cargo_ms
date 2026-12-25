@@ -29,6 +29,8 @@ export default function App() {
   const { loadPrivacy } = usePrivacyStore();
   const { loadSecurity } = useSecurityStore();
   const {
+    currentVersion,
+    remoteBuild,
     updateAvailable,
     installing: installingUpdate,
     modalVisible: updateModalVisible,
@@ -127,17 +129,22 @@ export default function App() {
         />
       ) : null}
       <AppUpdateModal
-        visible={!showSplash && updateModalVisible}
+        visible={!showSplash && updateModalVisible && updateAvailable}
         updateAvailable={updateAvailable}
         installing={installingUpdate}
-        version="1.0.0"
-        noticeTitle="New CargoHub Update Available"
-        noticeBody="A new over-the-air update is ready to install right inside the app."
-        highlights={[
-          'Hardware Fingerprint & 4-digit PIN lock for Administration',
-          'Interactive animated CargoHub logo & clip-safe wordmark',
-          'Home update banner, tabbed Settings, skeleton loaders & long-pull refresh',
-        ]}
+        version={remoteBuild?.version || currentVersion}
+        noticeTitle={remoteBuild?.title || 'New CargoHub APK Build Available'}
+        noticeBody={
+          remoteBuild?.message ||
+          'A new native CargoHub build is ready to download and install. All your data, offline queue, PIN & settings remain 100% intact.'
+        }
+        highlights={
+          remoteBuild?.highlights || [
+            'Hardware Fingerprint & 4-digit PIN lock for Administration',
+            'Dark mode document sheets & interactive splash logo',
+            'Home update banner, tabbed Settings & long-pull refresh',
+          ]
+        }
         onUpdate={installUpdate}
         onDismiss={() => setUpdateModalVisible(false)}
       />

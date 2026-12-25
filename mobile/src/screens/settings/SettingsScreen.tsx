@@ -68,6 +68,9 @@ export function SettingsScreen({ navigation }: any) {
   } = useSyncStore();
 
   const {
+    currentVersion,
+    currentVersionCode,
+    remoteBuild,
     updateAvailable,
     checking: updateCheckBusy,
     installing: installingUpdate,
@@ -832,18 +835,25 @@ export function SettingsScreen({ navigation }: any) {
         visible={updateModalOpen}
         updateAvailable={updateAvailable}
         installing={installingUpdate}
-        version="1.0.0"
-        noticeTitle={updateAvailable ? 'New Update Available' : 'CargoHub v1.0.0 — Latest'}
+        version={remoteBuild?.version || currentVersion}
+        noticeTitle={
+          updateAvailable
+            ? remoteBuild?.title || 'New Build Available'
+            : `CargoHub v${currentVersion} (Build ${currentVersionCode}) — Latest`
+        }
         noticeBody={
           updateAvailable
-            ? 'A new CargoHub update is ready to install right inside the app.'
-            : 'CargoHub is up to date! Here are the latest highlights included in this release.'
+            ? remoteBuild?.message ||
+              'A new native APK build is ready to download and install. All data & settings stay 100% intact.'
+            : 'You are on the latest native APK build! Small UI/bug fixes are delivered silently via OTA automatically.'
         }
-        highlights={[
-          'Floating pill dock & instant Quick-Create modal',
-          'Master Administration with 4-digit PIN lock & data masking',
-          'Skeleton loaders, icon-only long-pull refresh & invoice fixes',
-        ]}
+        highlights={
+          remoteBuild?.highlights || [
+            'Hardware Fingerprint & 4-digit PIN lock for Administration',
+            'Dark mode document sheets & interactive splash logo',
+            'Tabbed Settings, skeleton loaders & long-pull refresh',
+          ]
+        }
         onUpdate={handleInstallUpdate}
         onDismiss={() => setUpdateModalOpen(false)}
       />
