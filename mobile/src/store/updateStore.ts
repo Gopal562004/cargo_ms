@@ -57,6 +57,11 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     }
 
     // 2. Check for a newer NATIVE BUILD (APK) — ONLY this shows the Install modal & Home banner
+    // Skip automatic background fetch on web dev to avoid 404 console spam when repo is private
+    if (Platform.OS === 'web' && !openModal) {
+      return false;
+    }
+
     set({ checking: true });
     try {
       const resp = await fetch(`${VERSION_CHECK_URL}?t=${Date.now()}`, {

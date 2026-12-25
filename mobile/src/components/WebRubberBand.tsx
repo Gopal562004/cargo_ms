@@ -118,7 +118,7 @@ function WebRubberBandInner({ children }: { children: React.ReactNode }) {
         damping: 20,
         stiffness: 260,
         mass: 0.7,
-        useNativeDriver: true,
+        useNativeDriver: false,
       }).start(() => {
         if (!syncingRef.current) {
           setStatus('idle');
@@ -136,7 +136,7 @@ function WebRubberBandInner({ children }: { children: React.ReactNode }) {
         toValue: 50,
         damping: 20,
         stiffness: 250,
-        useNativeDriver: true,
+        useNativeDriver: false,
       }).start();
 
       try {
