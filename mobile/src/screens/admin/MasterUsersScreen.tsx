@@ -17,6 +17,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useThemeStore } from '../../store/themeStore';
+import { usePrivacyStore } from '../../store/privacyStore';
+import { useSecurityStore } from '../../store/securityStore';
+import { maskEmail, maskLicenseKey } from '../../utils/masking';
+import { AdminLockModal } from '../../components/AdminLockModal';
 import {
   createUser,
   deleteUser,
@@ -66,8 +70,24 @@ function isExpired(u: User) {
   return new Date(u.subscriptionExpiresAt).getTime() < Date.now();
 }
 
-export function MasterUsersScreen() {
+export function MasterUsersScreen({ navigation }: any) {
   const { colors } = useThemeStore();
+  const { maskEnabled, toggleMask } = usePrivacyStore();
+  const { pinEnabled, biometricEnabled, verifyPin, loaded: securityLoaded, loadSecurity } =
+    useSecurityStore();
+
+  const [unlocked, setUnlocked] = useState(false);
+
+  React.useEffect(() => {
+    if (!securityLoaded) loadSecurity();
+  }, [securityLoaded, loadSecurity]);
+
+  React.useEffect(() => {
+    if (securityLoaded && !pinEnabled) {
+      setUnlocked(true);
+    }
+  }, [securityLoaded, pinEnabled]);
+
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -509,12 +529,31 @@ export function MasterUsersScreen() {
               {stats.active} active · {stats.disabled} disabled · {stats.expired} expired
             </Text>
           </View>
-          <Button
-            title="Add User"
-            icon="person-add-outline"
-            compact
-            onPress={openCreateModal}
-          />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <TouchableOpacity
+              onPress={toggleMask}
+              style={[
+                styles.maskBtn,
+                {
+                  backgroundColor: maskEnabled ? colors.primarySoft : colors.card,
+                  borderColor: maskEnabled ? colors.primary : colors.borderStrong,
+                },
+              ]}
+              accessibilityLabel="Toggle sensitive data masking"
+            >
+              <Ionicons
+                name={maskEnabled ? 'eye-off-outline' : 'eye-outline'}
+                size={16}
+                color={maskEnabled ? colors.primaryText : colors.textSecondary}
+              />
+            </TouchableOpacity>
+            <Button
+              title="Add User"
+              icon="person-add-outline"
+              compact
+              onPress={openCreateModal}
+            />
+          </View>
         </View>
 
         {/* Search + Filter Toggle */}
@@ -736,7 +775,9 @@ export function MasterUsersScreen() {
                     {item.name}
                   </Text>
                   <Text style={[styles.email, { color: colors.textMuted }]} numberOfLines={1}>
-                    {item.email || item.username || '—'}
+                    {maskEnabled
+                      ? maskEmail(item.email || item.username || '—')
+                      : item.email || item.username || '—'}
                   </Text>
                 </View>
                 <Badge label={item.role} tone={item.role === 'ADMIN' ? 'purple' : 'primary'} />
@@ -759,7 +800,7 @@ export function MasterUsersScreen() {
 
               {item.licenseKey ? (
                 <Text style={[styles.keyText, { color: colors.primaryText }]} numberOfLines={1}>
-                  Key: {item.licenseKey}
+                  Key: {maskEnabled ? maskLicenseKey(item.licenseKey) : item.licenseKey}
                 </Text>
               ) : null}
 
@@ -816,7 +857,9 @@ export function MasterUsersScreen() {
                           {liveUser.name}
                         </Text>
                         <Text style={[styles.email, { color: colors.textMuted }]} numberOfLines={1}>
-                          {liveUser.email || liveUser.username || '—'}
+                          {maskEnabled
+                            ? maskEmail(liveUser.email || liveUser.username || '—')
+                            : liveUser.email || liveUser.username || '—'}
                         </Text>
                       </View>
                     </View>
@@ -857,7 +900,7 @@ export function MasterUsersScreen() {
                       ) : null}
                       {liveUser.licenseKey ? (
                         <Text style={[styles.detailLine, { color: colors.primaryText, fontFamily: FONTS.bold }]} selectable>
-                          Key: {liveUser.licenseKey}
+                          Key: {maskEnabled ? maskLicenseKey(liveUser.licenseKey) : liveUser.licenseKey}
                         </Text>
                       ) : null}
                     </View>
@@ -1471,6 +1514,22 @@ export function MasterUsersScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      {/* Admin PIN Lock Gate Modal */}
+      <AdminLockModal
+        visible={securityLoaded && pinEnabled && !unlocked}
+        mode="verify"
+        showBiometric={biometricEnabled}
+        onBiometricPress={() => {
+          showNotice(
+            'Fingerprint Setup',
+            'Use your 4-digit Admin PIN right now. Hardware fingerprint unlock activates in the next native APK build with expo-local-authentication.',
+            'primary'
+          );
+        }}
+        verifyFn={verifyPin}
+        onSuccess={() => setUnlocked(true)}
+        onCancel={() => navigation?.goBack?.()}
+      />
     </SafeAreaView>
   );
 }
@@ -1486,6 +1545,14 @@ const styles = StyleSheet.create({
   },
   count: { fontFamily: FONTS.bold, fontSize: 13.5 },
   subCount: { fontFamily: FONTS.regular, fontSize: 11, marginTop: 1 },
+  maskBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: RADII.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   searchBox: {
     flex: 1,

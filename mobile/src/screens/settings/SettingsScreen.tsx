@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
   Alert,
+  Linking,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -9,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import * as Updates from 'expo-updates';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,20 +19,44 @@ import { useThemeStore } from '../../store/themeStore';
 import { useAuthStore } from '../../store/authStore';
 import { useSyncStore } from '../../store/syncStore';
 import { usePrivacyStore } from '../../store/privacyStore';
+import { useSecurityStore } from '../../store/securityStore';
 import { maskEmail, maskLicenseKey } from '../../utils/masking';
 import { STORAGE_KEYS } from '../../services/api';
 import { formatShortDate } from '../../constants/cargo';
 import { clearSyncQueue } from '../../services/syncService';
 import { Badge, Button, Card, Input, ResponsiveContainer } from '../../components/ui';
 import { ConfirmModal } from '../../components/ConfirmModal';
+import { AdminLockModal } from '../../components/AdminLockModal';
+import { AppUpdateModal } from '../../components/AppUpdateModal';
 import { FadeInView } from '../../components/FadeInView';
 import { RADII } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
+
+type SettingsTab = 'ACCOUNT' | 'SYNC' | 'SECURITY' | 'ABOUT';
+
+const SETTINGS_TABS: Array<{
+  id: SettingsTab;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}> = [
+  { id: 'ACCOUNT', label: 'Account', icon: 'person-outline' },
+  { id: 'SYNC', label: 'Sync', icon: 'sync-outline' },
+  { id: 'SECURITY', label: 'Security', icon: 'shield-outline' },
+  { id: 'ABOUT', label: 'About', icon: 'information-circle-outline' },
+];
 
 export function SettingsScreen({ navigation }: any) {
   const { colors, mode, toggleTheme } = useThemeStore();
   const { user, logout, updateProfile, syncWithCloud } = useAuthStore();
   const { maskEnabled, toggleMask } = usePrivacyStore();
+  const {
+    pinEnabled,
+    biometricEnabled,
+    setPin,
+    removePin,
+    setBiometricEnabled,
+    loadSecurity,
+  } = useSecurityStore();
   const {
     isOnline,
     isSyncing,
@@ -40,18 +67,19 @@ export function SettingsScreen({ navigation }: any) {
     refreshPendingCount,
   } = useSyncStore();
 
+  const [activeTab, setActiveTab] = useState<SettingsTab>('ACCOUNT');
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [updateCheckBusy, setUpdateCheckBusy] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+
   const [showProfileEdit, setShowProfileEdit] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const onRefresh = async () => {
-    setRefreshing(true);
-    try {
-      await Promise.all([syncAllPortals(), syncWithCloud().catch(() => {})]);
-    } finally {
-      setRefreshing(false);
-    }
-  };
   const [revealLicense, setRevealLicense] = useState(false);
   const [revealEmail, setRevealEmail] = useState(false);
+  const [copiedKey, setCopiedKey] = useState(false);
+
   const [confirmState, setConfirmState] = useState<{
     title: string;
     message: string;
@@ -66,17 +94,101 @@ export function SettingsScreen({ navigation }: any) {
   const [department, setDepartment] = useState(user?.department || '');
   const [savingProfile, setSavingProfile] = useState(false);
 
+  React.useEffect(() => {
+    loadSecurity();
+  }, [loadSecurity]);
+
+  // Reset per-field reveal when global masking is turned back ON
+  React.useEffect(() => {
+    if (maskEnabled) {
+      setRevealLicense(false);
+      setRevealEmail(false);
+    }
+  }, [maskEnabled]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([syncAllPortals(), syncWithCloud().catch(() => {})]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleCopyLicense = async () => {
+    if (!user?.licenseKey) return;
+    const value = user.licenseKey;
+    try {
+      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(value);
+      } else if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        const ta = document.createElement('textarea');
+        ta.value = value;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } else {
+        // Fallback: reveal so user can copy via selection
+        setRevealLicense(true);
+      }
+      setCopiedKey(true);
+      setTimeout(() => setCopiedKey(false), 1800);
+    } catch {
+      setRevealLicense(true);
+    }
+  };
+
+  const handleCheckUpdates = async () => {
+    if (Platform.OS === 'web' || __DEV__) {
+      setUpdateAvailable(false);
+      setUpdateModalOpen(true);
+      return;
+    }
+    setUpdateCheckBusy(true);
+    try {
+      const res = await Updates.checkForUpdateAsync();
+      setUpdateAvailable(res.isAvailable);
+      setUpdateModalOpen(true);
+    } catch {
+      setUpdateAvailable(false);
+      setUpdateModalOpen(true);
+    } finally {
+      setUpdateCheckBusy(false);
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    setInstallingUpdate(true);
+    try {
+      await Updates.fetchUpdateAsync();
+      await Updates.reloadAsync();
+    } catch {
+      setInstallingUpdate(false);
+      setUpdateModalOpen(false);
+    }
+  };
+
   const handleFullSync = async () => {
     const res = await syncAllPortals();
-    Alert.alert(res.ok ? 'Sync Complete' : 'Sync Issue', res.summary);
+    if (Platform.OS !== 'web') {
+      Alert.alert(res.ok ? 'Sync Complete' : 'Sync Issue', res.summary);
+    }
   };
 
   const handleSyncSubscription = async () => {
     try {
       await syncWithCloud();
-      Alert.alert('Subscription Synced', 'Your latest plan & permissions are now active.');
+      if (Platform.OS !== 'web') {
+        Alert.alert('Subscription Synced', 'Your latest plan & permissions are now active.');
+      }
     } catch (err: any) {
-      Alert.alert('Sync Failed', err?.message || 'Could not reach cloud subscription service.');
+      if (Platform.OS !== 'web') {
+        Alert.alert('Sync Failed', err?.message || 'Could not reach cloud subscription service.');
+      }
     }
   };
 
@@ -85,9 +197,13 @@ export function SettingsScreen({ navigation }: any) {
     try {
       await updateProfile({ name, company, department });
       setShowProfileEdit(false);
-      Alert.alert('Profile Updated', 'Your profile synced across CargoMS portals.');
+      if (Platform.OS !== 'web') {
+        Alert.alert('Profile Updated', 'Your profile synced across CargoMS portals.');
+      }
     } catch (err: any) {
-      Alert.alert('Update Failed', err?.message || 'Unable to update profile.');
+      if (Platform.OS !== 'web') {
+        Alert.alert('Update Failed', err?.message || 'Unable to update profile.');
+      }
     } finally {
       setSavingProfile(false);
     }
@@ -111,7 +227,8 @@ export function SettingsScreen({ navigation }: any) {
   const handleClearCache = () => {
     setConfirmState({
       title: 'Refresh Local Cache?',
-      message: 'Clear locally cached docs, contacts & templates and re-sync fresh data from your active portal?',
+      message:
+        'Clear locally cached docs, contacts & templates and re-sync fresh data from your active portal?',
       confirmLabel: 'Clear & Sync',
       tone: 'warning',
       icon: 'refresh-outline',
@@ -143,6 +260,56 @@ export function SettingsScreen({ navigation }: any) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
+      {/* Fixed Header + Paged Tabs */}
+      <View style={[styles.fixedHeader, { borderBottomColor: colors.border }]}>
+        <ResponsiveContainer>
+          <View style={styles.topHeader}>
+            <Text style={[styles.pageTitle, { color: colors.text }]}>Settings</Text>
+            <Text style={[styles.pageSub, { color: colors.textMuted }]}>
+              Account, sync, security & app info
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.tabBar,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            {SETTINGS_TABS.map((t) => {
+              const active = activeTab === t.id;
+              return (
+                <TouchableOpacity
+                  key={t.id}
+                  activeOpacity={0.78}
+                  onPress={() => setActiveTab(t.id)}
+                  style={[
+                    styles.tabBtn,
+                    active && { backgroundColor: colors.primary },
+                  ]}
+                >
+                  <Ionicons
+                    name={t.icon}
+                    size={14}
+                    color={active ? colors.primaryFg : colors.textSecondary}
+                  />
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.tabLabel,
+                      { color: active ? colors.primaryFg : colors.textSecondary },
+                    ]}
+                  >
+                    {t.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </ResponsiveContainer>
+      </View>
+
+      {/* Scrollable Active Tab Content */}
       <ScrollView
         contentContainerStyle={styles.scroll}
         bounces
@@ -159,241 +326,499 @@ export function SettingsScreen({ navigation }: any) {
         }
       >
         <ResponsiveContainer>
-          <FadeInView>
-          <View style={styles.topHeader}>
-            <Text style={[styles.pageTitle, { color: colors.text }]}>Settings</Text>
-            <Text style={[styles.pageSub, { color: colors.textMuted }]}>
-              Account, portal sync, appearance & data
-            </Text>
-          </View>
+          <FadeInView key={activeTab}>
+            {activeTab === 'ACCOUNT' ? (
+              <>
+                <Card style={styles.section}>
+                  <View style={styles.userRow}>
+                    <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+                      <Text style={[styles.avatarText, { color: colors.primaryFg }]}>
+                        {(user?.name || 'O').charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={[styles.userName, { color: colors.text }]} numberOfLines={1}>
+                        {user?.name || 'Operator'}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => setRevealEmail((v) => !v)}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+                        hitSlop={{ top: 6, bottom: 6, left: 4, right: 8 }}
+                      >
+                        <Text style={[styles.userEmail, { color: colors.textMuted }]} numberOfLines={1}>
+                          {revealEmail
+                            ? user?.email || user?.username || '—'
+                            : maskEmail(user?.email || user?.username)}
+                        </Text>
+                        <Ionicons
+                          name={revealEmail ? 'eye-off-outline' : 'eye-outline'}
+                          size={14}
+                          color={colors.textMuted}
+                        />
+                      </TouchableOpacity>
+                    </View>
+                    <Badge
+                      label={user?.role || 'OPERATOR'}
+                      tone={user?.role === 'ADMIN' ? 'info' : 'primary'}
+                    />
+                  </View>
 
-          {/* Account & Subscription Card */}
-          <Card style={styles.section}>
-            <View style={styles.userRow}>
-              <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-                <Text style={[styles.avatarText, { color: colors.primaryFg }]}>
-                  {(user?.name || 'O').charAt(0).toUpperCase()}
-                </Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.userName, { color: colors.text }]}>{user?.name || 'Operator'}</Text>
-                <TouchableOpacity
-                  onPress={() => setRevealEmail((v) => !v)}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
-                >
-                  <Text style={[styles.userEmail, { color: colors.textMuted }]}>
-                    {revealEmail && !maskEnabled
-                      ? user?.email || user?.username || '—'
-                      : maskEmail(user?.email || user?.username)}
-                  </Text>
-                  <Ionicons
-                    name={revealEmail && !maskEnabled ? 'eye-off-outline' : 'eye-outline'}
-                    size={13}
-                    color={colors.textMuted}
+                  <View style={[styles.infoGrid, { borderTopColor: colors.border }]}>
+                    <View style={styles.infoCell}>
+                      <Text style={[styles.infoLabel, { color: colors.textMuted }]}>PLAN</Text>
+                      <Text style={[styles.infoValue, { color: colors.text }]}>
+                        {user?.subscriptionPlan || 'STARTER'}
+                      </Text>
+                    </View>
+                    <View style={styles.infoCell}>
+                      <Text style={[styles.infoLabel, { color: colors.textMuted }]}>EXPIRES</Text>
+                      <Text style={[styles.infoValue, { color: colors.text }]}>
+                        {user?.subscriptionExpiresAt
+                          ? formatShortDate(user.subscriptionExpiresAt)
+                          : '—'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {user?.licenseKey ? (
+                    <View
+                      style={[
+                        styles.licenseBox,
+                        { backgroundColor: colors.bgSecondary, borderColor: colors.border },
+                      ]}
+                    >
+                      <Ionicons name="key-outline" size={14} color={colors.primaryText} />
+                      <Text
+                        style={[styles.licenseText, { color: colors.textSecondary, flex: 1 }]}
+                        numberOfLines={1}
+                        selectable
+                      >
+                        {revealLicense ? user.licenseKey : maskLicenseKey(user.licenseKey)}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => setRevealLicense((v) => !v)}
+                        style={styles.licenseIconBtn}
+                        accessibilityLabel={revealLicense ? 'Hide license key' : 'Show license key'}
+                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                      >
+                        <Ionicons
+                          name={revealLicense ? 'eye-off-outline' : 'eye-outline'}
+                          size={16}
+                          color={colors.textSecondary}
+                        />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={handleCopyLicense}
+                        style={styles.licenseIconBtn}
+                        accessibilityLabel="Copy license key"
+                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                      >
+                        <Ionicons
+                          name={copiedKey ? 'checkmark-circle' : 'copy-outline'}
+                          size={16}
+                          color={copiedKey ? colors.success : colors.primaryText}
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
+
+                  {copiedKey ? (
+                    <Text style={[styles.copiedHint, { color: colors.success }]}>
+                      License key copied to clipboard
+                    </Text>
+                  ) : null}
+
+                  <View style={styles.btnRow}>
+                    <Button
+                      title="Refresh Plan"
+                      icon="refresh-outline"
+                      variant="secondary"
+                      compact
+                      onPress={handleSyncSubscription}
+                      style={{ flex: 1 }}
+                    />
+                    <Button
+                      title={showProfileEdit ? 'Hide Editor' : 'Edit Profile'}
+                      icon="create-outline"
+                      variant="secondary"
+                      compact
+                      onPress={() => setShowProfileEdit(!showProfileEdit)}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+
+                  {showProfileEdit ? (
+                    <View style={[styles.profileDrawer, { borderTopColor: colors.border }]}>
+                      <Input label="Full Name" value={name} onChangeText={setName} />
+                      <Input label="Company" value={company} onChangeText={setCompany} />
+                      <Input label="Department" value={department} onChangeText={setDepartment} />
+                      <Button
+                        title="Save Profile"
+                        icon="save-outline"
+                        compact
+                        loading={savingProfile}
+                        onPress={handleSaveProfile}
+                      />
+                    </View>
+                  ) : null}
+                </Card>
+
+                {user?.role === 'ADMIN' ? (
+                  <Button
+                    title="Open Master Administration"
+                    icon="shield-checkmark-outline"
+                    variant="secondary"
+                    onPress={() => navigation.navigate('MasterUsers')}
+                    style={{ marginBottom: 10 }}
                   />
-                </TouchableOpacity>
-              </View>
-              <Badge label={user?.role || 'OPERATOR'} tone={user?.role === 'ADMIN' ? 'info' : 'primary'} />
-            </View>
+                ) : null}
 
-            <View style={[styles.infoGrid, { borderTopColor: colors.border }]}>
-              <View style={styles.infoCell}>
-                <Text style={[styles.infoLabel, { color: colors.textMuted }]}>PLAN</Text>
-                <Text style={[styles.infoValue, { color: colors.text }]}>
-                  {user?.subscriptionPlan || 'STARTER'}
-                </Text>
-              </View>
-              <View style={styles.infoCell}>
-                <Text style={[styles.infoLabel, { color: colors.textMuted }]}>EXPIRES</Text>
-                <Text style={[styles.infoValue, { color: colors.text }]}>
-                  {user?.subscriptionExpiresAt ? formatShortDate(user.subscriptionExpiresAt) : '—'}
-                </Text>
-              </View>
-            </View>
-
-            {user?.licenseKey ? (
-              <TouchableOpacity
-                onPress={() => setRevealLicense((v) => !v)}
-                style={[styles.licenseBox, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
-              >
-                <Ionicons name="key-outline" size={14} color={colors.primaryText} />
-                <Text style={[styles.licenseText, { color: colors.textSecondary, flex: 1 }]} selectable>
-                  {revealLicense && !maskEnabled ? user.licenseKey : maskLicenseKey(user.licenseKey)}
-                </Text>
-                <Ionicons
-                  name={revealLicense && !maskEnabled ? 'eye-off-outline' : 'eye-outline'}
-                  size={15}
-                  color={colors.textMuted}
-                />
-              </TouchableOpacity>
-            ) : null}
-
-            <View style={styles.btnRow}>
-              <Button
-                title="Refresh Plan"
-                icon="refresh-outline"
-                variant="secondary"
-                compact
-                onPress={handleSyncSubscription}
-                style={{ flex: 1 }}
-              />
-              <Button
-                title={showProfileEdit ? 'Hide Editor' : 'Edit Profile'}
-                icon="create-outline"
-                variant="secondary"
-                compact
-                onPress={() => setShowProfileEdit(!showProfileEdit)}
-                style={{ flex: 1 }}
-              />
-            </View>
-
-            {showProfileEdit ? (
-              <View style={[styles.profileDrawer, { borderTopColor: colors.border }]}>
-                <Input label="Full Name" value={name} onChangeText={setName} />
-                <Input label="Company" value={company} onChangeText={setCompany} />
-                <Input label="Department" value={department} onChangeText={setDepartment} />
                 <Button
-                  title="Save Profile"
-                  icon="save-outline"
-                  compact
-                  loading={savingProfile}
-                  onPress={handleSaveProfile}
+                  title="Sign Out"
+                  icon="log-out-outline"
+                  variant="danger"
+                  onPress={handleLogout}
                 />
-              </View>
+              </>
             ) : null}
-          </Card>
 
-          {/* Cloud Sync Status */}
-          <Card style={styles.section}>
-            <View style={styles.sectionHead}>
-              <View style={styles.headLeft}>
-                <Ionicons name="cloud-done-outline" size={16} color={colors.primaryText} />
-                <Text style={[styles.cardTitle, { color: colors.text }]}>Live Cloud Sync</Text>
-              </View>
-              <Badge
-                label={isOnline ? (latencyMs ? `Online · ${latencyMs}ms` : 'Online') : 'Offline'}
-                tone={isOnline ? 'success' : 'warning'}
-              />
-            </View>
+            {activeTab === 'SYNC' ? (
+              <>
+                <Card style={styles.section}>
+                  <View style={styles.sectionHead}>
+                    <View style={[styles.headLeft, { marginBottom: 0 }]}>
+                      <Ionicons name="cloud-done-outline" size={16} color={colors.primaryText} />
+                      <Text style={[styles.cardTitle, { color: colors.text }]}>Live Cloud Sync</Text>
+                    </View>
+                    <Badge
+                      label={isOnline ? (latencyMs ? `Online · ${latencyMs}ms` : 'Online') : 'Offline'}
+                      tone={isOnline ? 'success' : 'warning'}
+                    />
+                  </View>
 
-            <Text style={{ color: colors.textMuted, fontSize: 12, fontFamily: FONTS.regular, marginBottom: 10 }}>
-              Connected directly to CargoHub Cloud Portal. All documents, invoices, contacts & templates stay synced automatically.
-            </Text>
-
-            <Button
-              title={isSyncing ? 'Syncing…' : 'Sync Now'}
-              icon="sync-outline"
-              compact
-              loading={isSyncing}
-              onPress={handleFullSync}
-            />
-
-            <View style={[styles.queueRow, { borderTopColor: colors.border }]}>
-              <View>
-                <Text style={{ color: colors.text, fontSize: 12, fontFamily: FONTS.bold }}>
-                  Offline Queue: {pendingCount} pending
-                </Text>
-                <Text style={{ color: colors.textMuted, fontSize: 11, fontFamily: FONTS.regular }}>
-                  Last synced: {lastSyncedAt ? new Date(lastSyncedAt).toLocaleString() : 'Just now'}
-                </Text>
-              </View>
-              {pendingCount > 0 ? (
-                <TouchableOpacity onPress={handleClearQueue}>
-                  <Text style={{ color: colors.danger, fontSize: 12, fontFamily: FONTS.bold }}>
-                    Clear
+                  <Text
+                    style={{
+                      color: colors.textMuted,
+                      fontSize: 12,
+                      fontFamily: FONTS.regular,
+                      marginBottom: 12,
+                      lineHeight: 17,
+                    }}
+                  >
+                    Connected directly to CargoHub Cloud Portal. All documents, invoices, contacts & templates stay synced automatically.
                   </Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          </Card>
 
-          {/* Preferences & Storage */}
-          <Card style={styles.section}>
-            <View style={styles.headLeft}>
-              <Ionicons name="options-outline" size={16} color={colors.primaryText} />
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Preferences & Data</Text>
-            </View>
+                  <Button
+                    title={isSyncing ? 'Syncing…' : 'Sync Now'}
+                    icon="sync-outline"
+                    compact
+                    loading={isSyncing}
+                    onPress={handleFullSync}
+                  />
 
-            <View style={[styles.prefRow, { borderBottomColor: colors.border }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Ionicons
-                  name={mode === 'dark' ? 'moon-outline' : 'sunny-outline'}
-                  size={18}
-                  color={colors.textSecondary}
-                />
-                <View>
-                  <Text style={{ color: colors.text, fontFamily: FONTS.semibold, fontSize: 13.5 }}>
-                    Dark Mode
-                  </Text>
-                  <Text style={{ color: colors.textMuted, fontFamily: FONTS.regular, fontSize: 11 }}>
-                    Cargo slate dark theme
+                  <View style={[styles.queueRow, { borderTopColor: colors.border }]}>
+                    <View>
+                      <Text style={{ color: colors.text, fontSize: 12, fontFamily: FONTS.bold }}>
+                        Offline Queue: {pendingCount} pending
+                      </Text>
+                      <Text
+                        style={{
+                          color: colors.textMuted,
+                          fontSize: 11,
+                          fontFamily: FONTS.regular,
+                        }}
+                      >
+                        Last synced: {lastSyncedAt ? new Date(lastSyncedAt).toLocaleString() : 'Just now'}
+                      </Text>
+                    </View>
+                    {pendingCount > 0 ? (
+                      <TouchableOpacity onPress={handleClearQueue}>
+                        <Text style={{ color: colors.danger, fontSize: 12, fontFamily: FONTS.bold }}>
+                          Clear
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                </Card>
+
+                <Card style={styles.section}>
+                  <View style={styles.headLeft}>
+                    <Ionicons name="options-outline" size={16} color={colors.primaryText} />
+                    <Text style={[styles.cardTitle, { color: colors.text }]}>Preferences & Data</Text>
+                  </View>
+
+                  <View style={[styles.prefRow, { borderBottomColor: colors.border }]}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Ionicons
+                        name={mode === 'dark' ? 'moon-outline' : 'sunny-outline'}
+                        size={18}
+                        color={colors.textSecondary}
+                      />
+                      <View>
+                        <Text style={{ color: colors.text, fontFamily: FONTS.semibold, fontSize: 13.5 }}>
+                          Dark Mode
+                        </Text>
+                        <Text style={{ color: colors.textMuted, fontFamily: FONTS.regular, fontSize: 11 }}>
+                          Cargo slate dark theme
+                        </Text>
+                      </View>
+                    </View>
+                    <Switch
+                      value={mode === 'dark'}
+                      onValueChange={toggleTheme}
+                      trackColor={{ false: '#cbd5e1', true: colors.primary }}
+                      thumbColor="#ffffff"
+                    />
+                  </View>
+
+                  <View style={[styles.prefRow, { borderBottomColor: colors.border }]}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Ionicons
+                        name={maskEnabled ? 'eye-off-outline' : 'eye-outline'}
+                        size={18}
+                        color={colors.textSecondary}
+                      />
+                      <View>
+                        <Text style={{ color: colors.text, fontFamily: FONTS.semibold, fontSize: 13.5 }}>
+                          Mask Sensitive Data
+                        </Text>
+                        <Text style={{ color: colors.textMuted, fontFamily: FONTS.regular, fontSize: 11 }}>
+                          Hide revenue, GSTIN, bank & license key
+                        </Text>
+                      </View>
+                    </View>
+                    <Switch
+                      value={maskEnabled}
+                      onValueChange={toggleMask}
+                      trackColor={{ false: '#cbd5e1', true: colors.primary }}
+                      thumbColor="#ffffff"
+                    />
+                  </View>
+
+                  <TouchableOpacity style={styles.prefRowBtn} onPress={handleClearCache}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Ionicons name="server-outline" size={18} color={colors.textSecondary} />
+                      <View>
+                        <Text style={{ color: colors.text, fontFamily: FONTS.semibold, fontSize: 13.5 }}>
+                          Clear & Rebuild Local Cache
+                        </Text>
+                        <Text style={{ color: colors.textMuted, fontFamily: FONTS.regular, fontSize: 11 }}>
+                          Re-fetch fresh data from active portal
+                        </Text>
+                      </View>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                  </TouchableOpacity>
+                </Card>
+              </>
+            ) : null}
+
+            {activeTab === 'SECURITY' ? (
+              <Card style={styles.section}>
+                <View style={styles.headLeft}>
+                  <Ionicons name="shield-checkmark-outline" size={16} color={colors.primaryText} />
+                  <Text style={[styles.cardTitle, { color: colors.text }]}>Security & Admin Lock</Text>
+                </View>
+
+                <View style={[styles.prefRow, { borderBottomColor: colors.border }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                    <Ionicons name="keypad-outline" size={18} color={colors.textSecondary} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: colors.text, fontFamily: FONTS.semibold, fontSize: 13.5 }}>
+                        Admin 4-Digit PIN
+                      </Text>
+                      <Text style={{ color: colors.textMuted, fontFamily: FONTS.regular, fontSize: 11 }}>
+                        {pinEnabled
+                          ? 'Active — required to open Administration'
+                          : 'Off — tap below to set a 4-digit PIN'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Badge label={pinEnabled ? 'ON' : 'OFF'} tone={pinEnabled ? 'success' : 'muted'} />
+                </View>
+
+                <View style={[styles.btnRow, { marginTop: 10, marginBottom: 10 }]}>
+                  <Button
+                    title={pinEnabled ? 'Change PIN' : 'Set Admin PIN'}
+                    icon="key-outline"
+                    variant="secondary"
+                    compact
+                    onPress={() => setPinModalOpen(true)}
+                    style={{ flex: 1 }}
+                  />
+                  {pinEnabled ? (
+                    <Button
+                      title="Remove PIN"
+                      icon="trash-outline"
+                      variant="danger"
+                      compact
+                      onPress={() =>
+                        setConfirmState({
+                          title: 'Remove Admin PIN?',
+                          message:
+                            'Anyone with access to this app will be able to open Master Administration without a PIN.',
+                          confirmLabel: 'Remove',
+                          tone: 'danger',
+                          icon: 'lock-open-outline',
+                          action: async () => {
+                            setConfirmState(null);
+                            await removePin();
+                          },
+                        })
+                      }
+                      style={{ flex: 1 }}
+                    />
+                  ) : null}
+                </View>
+
+                <View style={[styles.prefRow, { borderBottomColor: colors.border }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                    <Ionicons name="finger-print-outline" size={18} color={colors.textSecondary} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: colors.text, fontFamily: FONTS.semibold, fontSize: 13.5 }}>
+                        Fingerprint Unlock
+                      </Text>
+                      <Text style={{ color: colors.textMuted, fontFamily: FONTS.regular, fontSize: 11 }}>
+                        Quick biometric unlock for Administration
+                      </Text>
+                    </View>
+                  </View>
+                  <Switch
+                    value={biometricEnabled}
+                    onValueChange={(val) => {
+                      if (val && !pinEnabled) {
+                        setPinModalOpen(true);
+                        return;
+                      }
+                      setBiometricEnabled(val);
+                    }}
+                    trackColor={{ false: '#cbd5e1', true: colors.primary }}
+                    thumbColor="#ffffff"
+                  />
+                </View>
+
+                <View
+                  style={[
+                    styles.infoBanner,
+                    { backgroundColor: colors.primarySoft, borderColor: colors.border },
+                  ]}
+                >
+                  <Ionicons name="information-circle-outline" size={16} color={colors.primaryText} />
+                  <Text style={[styles.infoBannerText, { color: colors.primaryText }]}>
+                    Your Admin PIN is stored locally on this device only. Clearing app data or uninstalling resets it — OTA updates keep it 100% intact.
                   </Text>
                 </View>
-              </View>
-              <Switch
-                value={mode === 'dark'}
-                onValueChange={toggleTheme}
-                trackColor={{ false: '#cbd5e1', true: colors.primary }}
-                thumbColor="#ffffff"
-              />
-            </View>
+              </Card>
+            ) : null}
 
-            <View style={[styles.prefRow, { borderBottomColor: colors.border }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Ionicons
-                  name={maskEnabled ? 'eye-off-outline' : 'eye-outline'}
-                  size={18}
-                  color={colors.textSecondary}
-                />
-                <View>
-                  <Text style={{ color: colors.text, fontFamily: FONTS.semibold, fontSize: 13.5 }}>
-                    Mask Sensitive Data
-                  </Text>
-                  <Text style={{ color: colors.textMuted, fontFamily: FONTS.regular, fontSize: 11 }}>
-                    Hide revenue, GSTIN, bank & license key
-                  </Text>
-                </View>
-              </View>
-              <Switch
-                value={maskEnabled}
-                onValueChange={toggleMask}
-                trackColor={{ false: '#cbd5e1', true: colors.primary }}
-                thumbColor="#ffffff"
-              />
-            </View>
+            {activeTab === 'ABOUT' ? (
+              <>
+                <Card style={styles.section}>
+                  <View style={styles.sectionHead}>
+                    <View style={[styles.headLeft, { marginBottom: 0 }]}>
+                      <Ionicons name="cloud-download-outline" size={16} color={colors.primaryText} />
+                      <Text style={[styles.cardTitle, { color: colors.text }]}>
+                        Updates & Announcements
+                      </Text>
+                    </View>
+                    <Badge
+                      label={updateAvailable ? 'Update Ready' : 'v1.0.0'}
+                      tone={updateAvailable ? 'warning' : 'success'}
+                    />
+                  </View>
 
-            <TouchableOpacity style={styles.prefRowBtn} onPress={handleClearCache}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Ionicons name="server-outline" size={18} color={colors.textSecondary} />
-                <View>
-                  <Text style={{ color: colors.text, fontFamily: FONTS.semibold, fontSize: 13.5 }}>
-                    Clear & Rebuild Local Cache
+                  <Text
+                    style={{
+                      color: colors.textMuted,
+                      fontFamily: FONTS.regular,
+                      fontSize: 11.5,
+                      marginBottom: 12,
+                      lineHeight: 16,
+                    }}
+                  >
+                    Install over-the-air updates right inside CargoHub. All your data, offline queue, PIN & settings stay 100% intact.
                   </Text>
-                  <Text style={{ color: colors.textMuted, fontFamily: FONTS.regular, fontSize: 11 }}>
-                    Re-fetch fresh data from active portal
-                  </Text>
-                </View>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-            </TouchableOpacity>
-          </Card>
 
-          {user?.role === 'ADMIN' ? (
-            <Button
-              title="Open Master Administration"
-              icon="shield-checkmark-outline"
-              variant="secondary"
-              onPress={() => navigation.navigate('MasterUsers')}
-              style={{ marginBottom: 10 }}
-            />
-          ) : null}
+                  <View style={styles.btnRow}>
+                    <Button
+                      title={
+                        updateCheckBusy
+                          ? 'Checking...'
+                          : updateAvailable
+                          ? 'Install Update'
+                          : 'Check for Updates'
+                      }
+                      icon={updateAvailable ? 'download-outline' : 'refresh-outline'}
+                      variant={updateAvailable ? 'primary' : 'secondary'}
+                      loading={updateCheckBusy}
+                      compact
+                      onPress={
+                        updateAvailable ? () => setUpdateModalOpen(true) : handleCheckUpdates
+                      }
+                      style={{ flex: 1 }}
+                    />
+                    <Button
+                      title="What's New"
+                      icon="megaphone-outline"
+                      variant="secondary"
+                      compact
+                      onPress={() => setUpdateModalOpen(true)}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                </Card>
 
-          <Button
-            title="Sign Out"
-            icon="log-out-outline"
-            variant="danger"
-            onPress={handleLogout}
-          />
+                <Card style={styles.section}>
+                  <View style={styles.headLeft}>
+                    <Ionicons name="information-circle-outline" size={16} color={colors.primaryText} />
+                    <Text style={[styles.cardTitle, { color: colors.text }]}>About CargoHub</Text>
+                  </View>
+
+                  <View style={[styles.prefRow, { borderBottomColor: colors.border }]}>
+                    <Text style={{ color: colors.textSecondary, fontFamily: FONTS.medium, fontSize: 12.5 }}>
+                      App Version
+                    </Text>
+                    <Text style={{ color: colors.text, fontFamily: FONTS.bold, fontSize: 12.5 }}>
+                      1.0.0 (Runtime 1.0.0)
+                    </Text>
+                  </View>
+                  <View style={[styles.prefRow, { borderBottomColor: colors.border }]}>
+                    <Text style={{ color: colors.textSecondary, fontFamily: FONTS.medium, fontSize: 12.5 }}>
+                      Platform
+                    </Text>
+                    <Text style={{ color: colors.text, fontFamily: FONTS.bold, fontSize: 12.5 }}>
+                      {Platform.OS.toUpperCase()} · CargoHub Logistics OS
+                    </Text>
+                  </View>
+                  <View style={[styles.prefRow, { borderBottomColor: colors.border }]}>
+                    <Text style={{ color: colors.textSecondary, fontFamily: FONTS.medium, fontSize: 12.5 }}>
+                      Data Protection
+                    </Text>
+                    <Badge label="100% Update Safe" tone="success" />
+                  </View>
+
+                  <TouchableOpacity
+                    style={styles.prefRowBtn}
+                    onPress={() =>
+                      Linking.openURL('mailto:gopalgawas2004@gmail.com?subject=CargoHub%20Support')
+                    }
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Ionicons name="mail-outline" size={18} color={colors.primaryText} />
+                      <View>
+                        <Text style={{ color: colors.text, fontFamily: FONTS.semibold, fontSize: 13 }}>
+                          Contact Developer / Support
+                        </Text>
+                        <Text style={{ color: colors.primaryText, fontFamily: FONTS.medium, fontSize: 11.5 }}>
+                          gopalgawas2004@gmail.com
+                        </Text>
+                      </View>
+                    </View>
+                    <Ionicons name="open-outline" size={15} color={colors.textMuted} />
+                  </TouchableOpacity>
+                </Card>
+              </>
+            ) : null}
           </FadeInView>
         </ResponsiveContainer>
       </ScrollView>
@@ -408,16 +833,73 @@ export function SettingsScreen({ navigation }: any) {
         onCancel={() => setConfirmState(null)}
         onConfirm={() => confirmState?.action()}
       />
+
+      <AdminLockModal
+        visible={pinModalOpen}
+        mode="set"
+        onCancel={() => setPinModalOpen(false)}
+        onSuccess={async (newPin) => {
+          await setPin(newPin);
+          setPinModalOpen(false);
+        }}
+      />
+
+      <AppUpdateModal
+        visible={updateModalOpen}
+        updateAvailable={updateAvailable}
+        installing={installingUpdate}
+        version="1.0.0"
+        noticeTitle={updateAvailable ? 'New Update Available' : 'CargoHub v1.0.0 — Latest'}
+        noticeBody={
+          updateAvailable
+            ? 'A new CargoHub update is ready to install right inside the app.'
+            : 'CargoHub is up to date! Here are the latest highlights included in this release.'
+        }
+        highlights={[
+          'Floating pill dock & instant Quick-Create modal',
+          'Master Administration with 4-digit PIN lock & data masking',
+          'Skeleton loaders, icon-only long-pull refresh & invoice fixes',
+        ]}
+        onUpdate={handleInstallUpdate}
+        onDismiss={() => setUpdateModalOpen(false)}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 116 },
-  topHeader: { marginBottom: 12 },
+  fixedHeader: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+  },
+  topHeader: { marginBottom: 10 },
   pageTitle: { fontFamily: FONTS.extrabold, fontSize: 21, letterSpacing: -0.4 },
   pageSub: { fontFamily: FONTS.regular, fontSize: 12, marginTop: 1 },
+  tabBar: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    gap: 4,
+  },
+  tabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    borderRadius: RADII.sm,
+  },
+  tabLabel: {
+    fontFamily: FONTS.bold,
+    fontSize: 11,
+  },
+  scroll: { padding: 16, paddingBottom: 116 },
   section: { marginBottom: 12 },
   sectionHead: {
     flexDirection: 'row',
@@ -445,20 +927,24 @@ const styles = StyleSheet.create({
   licenseBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 8,
     paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: RADII.xs,
+    paddingVertical: 8,
+    borderRadius: RADII.sm,
     borderWidth: 1,
     marginTop: 10,
-    marginBottom: 10,
+    marginBottom: 8,
+  },
+  licenseIconBtn: {
+    padding: 3,
   },
   licenseText: { fontFamily: FONTS.semibold, fontSize: 11.5, letterSpacing: 0.3 },
+  copiedHint: {
+    fontFamily: FONTS.bold,
+    fontSize: 11,
+    marginBottom: 8,
+  },
   profileDrawer: { marginTop: 12, paddingTop: 12, borderTopWidth: 1 },
-  preset: { borderRadius: RADII.sm, borderWidth: 1, padding: 10, marginBottom: 6 },
-  presetTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  presetLabel: { fontFamily: FONTS.bold, fontSize: 12 },
-  presetUrl: { fontFamily: FONTS.medium, fontSize: 11, marginTop: 2 },
   btnRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
   queueRow: {
     flexDirection: 'row',
@@ -472,7 +958,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderBottomWidth: 1,
   },
   prefRowBtn: {
@@ -481,5 +967,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 12,
     paddingBottom: 4,
+  },
+  infoBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginTop: 12,
+    padding: 10,
+    borderRadius: RADII.sm,
+    borderWidth: 1,
+  },
+  infoBannerText: {
+    fontFamily: FONTS.medium,
+    fontSize: 11,
+    lineHeight: 16,
+    flex: 1,
   },
 });
