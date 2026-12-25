@@ -104,8 +104,11 @@ export function LedgersScreen() {
         data={computed}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
+        bounces
+        alwaysBounceVertical
+        overScrollMode="always"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary, colors.accent]} progressBackgroundColor={colors.card} />
         }
         ListHeaderComponent={
           <Text style={[styles.intro, { color: colors.textMuted }]}>

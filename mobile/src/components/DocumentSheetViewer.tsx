@@ -69,18 +69,18 @@ export function DocumentSheetViewer({
       <View style={styles.paper}>
         {/* Top Title Strip */}
         <View style={styles.invoiceHeader}>
-          <View style={{ flex: 1 }}>
+          <View style={styles.invHeaderLeft}>
             {editable ? (
               <>
                 <TextInput
-                  style={[styles.companyName, styles.editInput]}
+                  style={[styles.companyName, styles.editInput, styles.fullInput]}
                   placeholder="COMPANY NAME"
                   placeholderTextColor="#94a3b8"
                   value={data.companyName || ''}
                   onChangeText={(v) => setField('companyName', v)}
                 />
                 <TextInput
-                  style={[styles.smallText, styles.editInput]}
+                  style={[styles.smallText, styles.editInput, styles.fullInput]}
                   placeholder="Company Address"
                   placeholderTextColor="#94a3b8"
                   multiline
@@ -88,7 +88,7 @@ export function DocumentSheetViewer({
                   onChangeText={(v) => setField('companyAddress', v)}
                 />
                 <TextInput
-                  style={[styles.smallBold, styles.editInput]}
+                  style={[styles.smallBold, styles.editInput, styles.fullInput]}
                   placeholder="Company GSTIN"
                   placeholderTextColor="#94a3b8"
                   autoCapitalize="characters"
@@ -113,8 +113,8 @@ export function DocumentSheetViewer({
             )}
           </View>
 
-          <View style={{ alignItems: 'flex-end', minWidth: 120 }}>
-            <View style={styles.docTag}>
+          <View style={styles.invHeaderRight}>
+            <View style={[styles.docTag, { alignSelf: 'flex-end' }]}>
               <Text style={styles.docTagText}>
                 {isPurchase ? 'PURCHASE BILL' : data.docTitle || 'TAX INVOICE'}
               </Text>
@@ -122,14 +122,14 @@ export function DocumentSheetViewer({
             {editable ? (
               <>
                 <TextInput
-                  style={[styles.invNoText, styles.editInput, { textAlign: 'right', minWidth: 125 }]}
+                  style={[styles.invNoText, styles.editInput, styles.fullInput, { textAlign: 'right' }]}
                   placeholder="INV/001/26-27"
                   placeholderTextColor="#94a3b8"
                   value={documentNumber || ''}
                   onChangeText={onChangeNumber}
                 />
                 <TextInput
-                  style={[styles.smallText, styles.editInput, { textAlign: 'right', minWidth: 100 }]}
+                  style={[styles.smallText, styles.editInput, styles.fullInput, { textAlign: 'right' }]}
                   placeholder="DD/MM/YYYY"
                   placeholderTextColor="#94a3b8"
                   value={data.invoiceDate || data.billDate || ''}
@@ -138,10 +138,10 @@ export function DocumentSheetViewer({
               </>
             ) : (
               <>
-                <Text style={styles.invNoText}>
+                <Text style={[styles.invNoText, { textAlign: 'right' }]}>
                   {documentNumber || data.invoiceNumber || data.billNumber || 'DRAFT'}
                 </Text>
-                <Text style={styles.smallText}>
+                <Text style={[styles.smallText, { textAlign: 'right' }]}>
                   Date: {data.invoiceDate || data.billDate || '—'}
                 </Text>
               </>
@@ -272,16 +272,118 @@ export function DocumentSheetViewer({
         </View>
 
         {/* Line Items Table */}
-        <View style={styles.tableHeader}>
-          <Text style={[styles.th, { width: 20 }]}>#</Text>
-          <Text style={[styles.th, { flex: 1 }]}>Description / HSN</Text>
-          <Text style={[styles.th, { width: 38, textAlign: 'right' }]}>Qty</Text>
-          <Text style={[styles.th, { width: 58, textAlign: 'right' }]}>Rate</Text>
-          <Text style={[styles.th, { width: 66, textAlign: 'right' }]}>Amt</Text>
-        </View>
+        {editable ? (
+          <View style={styles.tableHeader}>
+            <Text style={styles.th}>Line Items ({items.length})</Text>
+          </View>
+        ) : (
+          <View style={styles.tableHeader}>
+            <Text style={[styles.th, { width: 20 }]}>#</Text>
+            <Text style={[styles.th, { flex: 1, minWidth: 0 }]}>Description / HSN</Text>
+            <Text style={[styles.th, { width: 38, textAlign: 'right' }]}>Qty</Text>
+            <Text style={[styles.th, { width: 58, textAlign: 'right' }]}>Rate</Text>
+            <Text style={[styles.th, { width: 66, textAlign: 'right' }]}>Amt</Text>
+          </View>
+        )}
 
         {items.map((it, idx) => {
           const lineAmt = (Number(it.qty) || 0) * (Number(it.price) || 0);
+          if (editable) {
+            return (
+              <View
+                key={idx}
+                style={[
+                  styles.editItemCard,
+                  idx % 2 === 1 && { backgroundColor: '#f8fafc' },
+                ]}
+              >
+                {/* Row 1: index + full-width description + delete */}
+                <View style={styles.editItemTopRow}>
+                  <View style={styles.editItemIndex}>
+                    <Text style={styles.editItemIndexText}>{idx + 1}</Text>
+                  </View>
+                  <TextInput
+                    style={[styles.tdBold, styles.editInput, { flex: 1, minWidth: 0, marginTop: 0 }]}
+                    placeholder="Item description..."
+                    placeholderTextColor="#94a3b8"
+                    value={it.description}
+                    onChangeText={(v) => onUpdateItem?.(idx, { description: v })}
+                  />
+                  {items.length > 1 ? (
+                    <TouchableOpacity
+                      onPress={() => onRemoveItem?.(idx)}
+                      style={styles.deleteItemBtn}
+                    >
+                      <Ionicons name="trash-outline" size={14} color="#b91c1c" />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+
+                {/* Row 2: HSN | QTY | RATE | AMT (no overlap) */}
+                <View style={styles.editItemMetaRow}>
+                  <View style={{ flex: 1.15, minWidth: 0 }}>
+                    <Text style={styles.miniLabel}>HSN / SAC</Text>
+                    <TextInput
+                      style={[styles.td, styles.editInput, styles.fullInput]}
+                      placeholder="996713"
+                      placeholderTextColor="#94a3b8"
+                      value={it.hsnCode || ''}
+                      onChangeText={(v) => onUpdateItem?.(idx, { hsnCode: v })}
+                    />
+                  </View>
+                  <View style={{ flex: 0.7, minWidth: 0 }}>
+                    <Text style={styles.miniLabel}>QTY</Text>
+                    <TextInput
+                      style={[styles.td, styles.editInput, styles.fullInput, { textAlign: 'right' }]}
+                      keyboardType="numeric"
+                      value={String(it.qty)}
+                      onChangeText={(v) => onUpdateItem?.(idx, { qty: Number(v) || 0 })}
+                    />
+                  </View>
+                  <View style={{ flex: 1.1, minWidth: 0 }}>
+                    <Text style={styles.miniLabel}>RATE</Text>
+                    <TextInput
+                      style={[styles.td, styles.editInput, styles.fullInput, { textAlign: 'right' }]}
+                      keyboardType="numeric"
+                      value={String(it.price)}
+                      onChangeText={(v) => onUpdateItem?.(idx, { price: Number(v) || 0 })}
+                    />
+                  </View>
+                  <View style={styles.editAmtBox}>
+                    <Text style={styles.miniLabel}>AMT</Text>
+                    <Text style={styles.editAmtText} numberOfLines={1}>
+                      {lineAmt.toFixed(2)}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Row 3: GST rate pills across full width */}
+                <View style={styles.editGstRow}>
+                  <Text style={styles.editGstLabel}>GST</Text>
+                  <View style={styles.editGstPills}>
+                    {GST_RATES.map((r) => {
+                      const act = Number(it.gstRate) === r;
+                      return (
+                        <TouchableOpacity
+                          key={r}
+                          onPress={() => onUpdateItem?.(idx, { gstRate: r })}
+                          style={[
+                            styles.gstMini,
+                            act && { backgroundColor: '#0f4c75', borderColor: '#0f4c75' },
+                          ]}
+                        >
+                          <Text style={[styles.gstMiniText, act && { color: '#fff' }]}>
+                            {r}%
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              </View>
+            );
+          }
+
           return (
             <View
               key={idx}
@@ -291,86 +393,20 @@ export function DocumentSheetViewer({
               ]}
             >
               <Text style={[styles.td, { width: 20 }]}>{idx + 1}</Text>
-              <View style={{ flex: 1, paddingRight: 4 }}>
-                {editable ? (
-                  <>
-                    <TextInput
-                      style={[styles.tdBold, styles.editInput]}
-                      placeholder="Item description..."
-                      placeholderTextColor="#94a3b8"
-                      value={it.description}
-                      onChangeText={(v) => onUpdateItem?.(idx, { description: v })}
-                    />
-                    <View style={{ flexDirection: 'row', gap: 4, marginTop: 2, alignItems: 'center' }}>
-                      <TextInput
-                        style={[styles.tdSub, styles.editInput, { width: 58 }]}
-                        placeholder="HSN"
-                        placeholderTextColor="#94a3b8"
-                        value={it.hsnCode || ''}
-                        onChangeText={(v) => onUpdateItem?.(idx, { hsnCode: v })}
-                      />
-                      <View style={{ flexDirection: 'row', gap: 2 }}>
-                        {GST_RATES.map((r) => {
-                          const act = Number(it.gstRate) === r;
-                          return (
-                            <TouchableOpacity
-                              key={r}
-                              onPress={() => onUpdateItem?.(idx, { gstRate: r })}
-                              style={[
-                                styles.gstMini,
-                                act && { backgroundColor: '#0f4c75', borderColor: '#0f4c75' },
-                              ]}
-                            >
-                              <Text style={[styles.gstMiniText, act && { color: '#fff' }]}>
-                                {r}%
-                              </Text>
-                            </TouchableOpacity>
-                          );
-                        })}
-                      </View>
-                    </View>
-                  </>
-                ) : (
-                  <>
-                    <Text style={styles.tdBold}>{it.description || 'Cargo Service Item'}</Text>
-                    <Text style={styles.tdSub}>
-                      HSN: {it.hsnCode || '—'} · GST {Number(it.gstRate) || 0}%
-                    </Text>
-                  </>
-                )}
+              <View style={{ flex: 1, minWidth: 0, paddingRight: 4 }}>
+                <Text style={styles.tdBold}>{it.description || 'Cargo Service Item'}</Text>
+                <Text style={styles.tdSub}>
+                  HSN: {it.hsnCode || '—'} · GST {Number(it.gstRate) || 0}%
+                </Text>
               </View>
-
-              {editable ? (
-                <>
-                  <TextInput
-                    style={[styles.td, styles.editInput, { width: 38, textAlign: 'right' }]}
-                    keyboardType="numeric"
-                    value={String(it.qty)}
-                    onChangeText={(v) => onUpdateItem?.(idx, { qty: Number(v) || 0 })}
-                  />
-                  <TextInput
-                    style={[styles.td, styles.editInput, { width: 58, textAlign: 'right' }]}
-                    keyboardType="numeric"
-                    value={String(it.price)}
-                    onChangeText={(v) => onUpdateItem?.(idx, { price: Number(v) || 0 })}
-                  />
-                </>
-              ) : (
-                <>
-                  <Text style={[styles.td, { width: 38, textAlign: 'right' }]}>{it.qty}</Text>
-                  <Text style={[styles.td, { width: 58, textAlign: 'right' }]}>
-                    {Number(it.price || 0).toFixed(2)}
-                  </Text>
-                </>
-              )}
-
-              <View style={{ width: 66, alignItems: 'flex-end' }}>
-                <Text style={styles.tdBold}>{lineAmt.toFixed(2)}</Text>
-                {editable && items.length > 1 ? (
-                  <TouchableOpacity onPress={() => onRemoveItem?.(idx)} style={{ marginTop: 3 }}>
-                    <Ionicons name="trash-outline" size={13} color="#b91c1c" />
-                  </TouchableOpacity>
-                ) : null}
+              <Text style={[styles.td, { width: 38, textAlign: 'right', flexShrink: 0 }]}>
+                {it.qty}
+              </Text>
+              <Text style={[styles.td, { width: 58, textAlign: 'right', flexShrink: 0 }]}>
+                {Number(it.price || 0).toFixed(2)}
+              </Text>
+              <View style={{ width: 66, alignItems: 'flex-end', flexShrink: 0 }}>
+                <Text style={styles.tdBold} numberOfLines={1}>{lineAmt.toFixed(2)}</Text>
               </View>
             </View>
           );
@@ -429,14 +465,14 @@ export function DocumentSheetViewer({
                 />
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   <TextInput
-                    style={[styles.smallText, styles.editInput, { flex: 1 }]}
+                    style={[styles.smallText, styles.editInput, { flex: 1, minWidth: 0 }]}
                     placeholder="Account Number"
                     placeholderTextColor="#94a3b8"
                     value={data.accountNumber || ''}
                     onChangeText={(v) => setField('accountNumber', v)}
                   />
                   <TextInput
-                    style={[styles.smallText, styles.editInput, { flex: 1 }]}
+                    style={[styles.smallText, styles.editInput, { flex: 1, minWidth: 0 }]}
                     placeholder="IFSC Code"
                     placeholderTextColor="#94a3b8"
                     autoCapitalize="characters"
@@ -477,22 +513,22 @@ export function DocumentSheetViewer({
 
   return (
     <View style={styles.paper}>
-      <View style={styles.invoiceHeader}>
-        <View style={{ flex: 1 }}>
+      <View style={[styles.invoiceHeader, { flexWrap: 'wrap' }]}>
+        <View style={{ flex: 1, minWidth: 150 }}>
           <View style={styles.docTag}>
             <Text style={styles.docTagText}>{meta?.name || documentType}</Text>
           </View>
           {editable ? (
             <>
               <TextInput
-                style={[styles.invNoText, styles.editInput]}
+                style={[styles.invNoText, styles.editInput, styles.fullInput]}
                 placeholder={isAir ? '176-12345678' : 'DOC-2026-001'}
                 placeholderTextColor="#94a3b8"
                 value={documentNumber || ''}
                 onChangeText={onChangeNumber}
               />
               <TextInput
-                style={[styles.smallText, styles.editInput]}
+                style={[styles.smallText, styles.editInput, styles.fullInput]}
                 placeholder="Reference title (optional)"
                 placeholderTextColor="#94a3b8"
                 value={title || ''}
@@ -509,7 +545,7 @@ export function DocumentSheetViewer({
           )}
         </View>
 
-        <View style={styles.routePill}>
+        <View style={[styles.routePill, { flexShrink: 0 }]}>
           <Ionicons
             name={isSea ? 'boat' : isAir ? 'airplane' : 'cube'}
             size={14}
@@ -518,7 +554,7 @@ export function DocumentSheetViewer({
           {editable ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
               <TextInput
-                style={[styles.routeText, styles.editInput, { width: 46, textAlign: 'center', paddingVertical: 1 }]}
+                style={[styles.routeText, styles.editInput, { width: 44, textAlign: 'center', paddingVertical: 1, marginTop: 0 }]}
                 placeholder={isSea ? 'POL' : 'BOM'}
                 placeholderTextColor="#64748b"
                 autoCapitalize="characters"
@@ -527,7 +563,7 @@ export function DocumentSheetViewer({
               />
               <Text style={styles.routeText}>→</Text>
               <TextInput
-                style={[styles.routeText, styles.editInput, { width: 46, textAlign: 'center', paddingVertical: 1 }]}
+                style={[styles.routeText, styles.editInput, { width: 44, textAlign: 'center', paddingVertical: 1, marginTop: 0 }]}
                 placeholder={isSea ? 'POD' : 'DXB'}
                 placeholderTextColor="#64748b"
                 autoCapitalize="characters"
@@ -689,6 +725,10 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     marginTop: 2,
   },
+  fullInput: {
+    width: '100%',
+    minWidth: 0,
+  },
   invoiceHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -697,6 +737,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1.5,
     borderBottomColor: '#0f4c75',
     gap: 10,
+  },
+  invHeaderLeft: {
+    flex: 1,
+    minWidth: 0,
+  },
+  invHeaderRight: {
+    width: 132,
+    flexShrink: 0,
+    alignItems: 'flex-end',
   },
   companyName: {
     fontFamily: FONTS.extrabold,
@@ -745,6 +794,7 @@ const styles = StyleSheet.create({
   },
   gridCell: {
     flex: 1,
+    minWidth: 0,
     padding: 10,
   },
   borderRight: {
@@ -775,6 +825,7 @@ const styles = StyleSheet.create({
   },
   inlineToggleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 4,
     marginTop: 5,
   },
@@ -830,17 +881,98 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
     color: '#64748b',
   },
+  editItemCard: {
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+    gap: 8,
+  },
+  editItemTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  editItemIndex: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    backgroundColor: '#e6f0f7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  editItemIndexText: {
+    fontFamily: FONTS.bold,
+    fontSize: 10,
+    color: '#0f4c75',
+  },
+  deleteItemBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 4,
+    backgroundColor: '#fceeee',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  editItemMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 6,
+  },
+  miniLabel: {
+    fontFamily: FONTS.bold,
+    fontSize: 8.5,
+    color: '#64748b',
+    letterSpacing: 0.4,
+    marginBottom: 1,
+  },
+  editAmtBox: {
+    minWidth: 66,
+    alignItems: 'flex-end',
+    justifyContent: 'flex-end',
+    paddingBottom: 5,
+    flexShrink: 0,
+  },
+  editAmtText: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 12,
+    color: '#0f1c2b',
+    fontVariant: ['tabular-nums'],
+  },
+  editGstRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  editGstLabel: {
+    fontFamily: FONTS.bold,
+    fontSize: 9,
+    color: '#64748b',
+    letterSpacing: 0.4,
+    width: 24,
+  },
+  editGstPills: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+  },
   gstMini: {
+    flex: 1,
+    minWidth: 38,
     borderWidth: 1,
     borderColor: '#cbd5e1',
-    borderRadius: 2,
-    paddingHorizontal: 3,
-    paddingVertical: 1,
+    borderRadius: 4,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
     backgroundColor: '#fff',
+    alignItems: 'center',
   },
   gstMiniText: {
     fontFamily: FONTS.bold,
-    fontSize: 8.5,
+    fontSize: 9.5,
     color: '#475569',
   },
   addRowBtn: {
@@ -931,12 +1063,14 @@ const styles = StyleSheet.create({
   },
   metricBox: {
     flex: 1,
+    minWidth: 0,
     padding: 7,
   },
   metricVal: {
     fontFamily: FONTS.bold,
-    fontSize: 11,
+    fontSize: 10.5,
     color: '#0f1c2b',
+    width: '100%',
   },
   goodsBox: {
     padding: 12,

@@ -21,14 +21,13 @@ import {
   PaginationBar,
   StatCard,
   StatusPill,
-  SyncStatusBanner,
 } from '../../components/ui';
 import { RADII } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 
 export function BillingHubScreen({ navigation }: any) {
   const { colors } = useThemeStore();
-  const { syncAllPortals } = useSyncStore();
+  const { syncAllPortals, lastSyncedAt } = useSyncStore();
 
   const [tab, setTab] = useState<'SALES' | 'PURCHASE'>('SALES');
   const [docs, setDocs] = useState<DocumentRecord[]>([]);
@@ -77,13 +76,17 @@ export function BillingHubScreen({ navigation }: any) {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
       <View style={styles.header}>
-        <View>
-          <Text style={[styles.title, { color: colors.text }]}>Billing Hub</Text>
-          <Text style={[styles.sub, { color: colors.textMuted }]}>
-            Sales, Purchases, GST & Ledgers
+        <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+            Billing Hub
+          </Text>
+          <Text style={[styles.sub, { color: colors.textMuted }]} numberOfLines={1}>
+            Sales, Purchases & GST
+            {lastSyncedAt ? ` · ${new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
           </Text>
         </View>
         <TouchableOpacity
+          activeOpacity={0.82}
           onPress={() =>
             navigation.navigate('DocumentDetail', {
               mode: 'create',
@@ -94,7 +97,7 @@ export function BillingHubScreen({ navigation }: any) {
           }
           style={[styles.newBtn, { backgroundColor: colors.primary }]}
         >
-          <Ionicons name="add" size={16} color={colors.primaryFg} />
+          <Ionicons name="add" size={17} color={colors.primaryFg} />
           <Text style={[styles.newBtnText, { color: colors.primaryFg }]}>
             {tab === 'SALES' ? 'Invoice' : 'Bill'}
           </Text>
@@ -102,8 +105,6 @@ export function BillingHubScreen({ navigation }: any) {
       </View>
 
       <View style={{ paddingHorizontal: 16 }}>
-        <SyncStatusBanner />
-
         <View style={styles.kpiRow}>
           <StatCard
             label="Sales Revenue"
@@ -167,6 +168,9 @@ export function BillingHubScreen({ navigation }: any) {
         data={activeList.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
+        bounces
+        alwaysBounceVertical
+        overScrollMode="always"
         ListFooterComponent={
           <PaginationBar
             page={page}
@@ -176,7 +180,7 @@ export function BillingHubScreen({ navigation }: any) {
           />
         }
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary, colors.accent]} progressBackgroundColor={colors.card} />
         }
         ListEmptyComponent={
           <EmptyState
@@ -254,12 +258,14 @@ const styles = StyleSheet.create({
   newBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 13,
     paddingVertical: 8,
-    borderRadius: RADII.sm,
+    borderRadius: RADII.md,
+    flexShrink: 0,
   },
-  newBtnText: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
+  newBtnText: { fontFamily: FONTS.bold, fontSize: 12.5 },
   kpiRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
   shortcuts: { flexDirection: 'row', gap: 8, marginBottom: 8 },
   shortcut: {
@@ -273,10 +279,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   shortcutText: { fontSize: 11.5, fontWeight: '700' },
-  segment: { flexDirection: 'row', padding: 3, borderRadius: RADII.sm, borderWidth: 1, marginBottom: 8 },
-  segBtn: { flex: 1, paddingVertical: 7, borderRadius: RADII.xs, alignItems: 'center' },
+  segment: { flexDirection: 'row', padding: 4, borderRadius: RADII.md, borderWidth: 1, marginBottom: 10 },
+  segBtn: { flex: 1, paddingVertical: 8, borderRadius: RADII.sm, alignItems: 'center' },
   segText: { fontSize: 11.5, fontWeight: '700' },
-  list: { paddingHorizontal: 16, paddingBottom: 32 },
+  list: { paddingHorizontal: 16, paddingBottom: 116 },
   invCard: { marginBottom: 10, padding: 12 },
   invTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   invNo: { fontFamily: FONTS.bold, fontSize: 13.5 },

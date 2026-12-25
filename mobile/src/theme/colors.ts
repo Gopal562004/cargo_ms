@@ -38,12 +38,12 @@ export interface ThemeColors {
  * Balanced, slightly sharper enterprise radii (no bubbles, no harsh 0px).
  */
 export const RADII = {
-  xs: 3,
-  sm: 4,
-  md: 6,
-  lg: 7,
-  sheet: 10,
-  pill: 4,
+  xs: 4,
+  sm: 6,
+  md: 8,
+  lg: 10,
+  sheet: 14,
+  pill: 6,
 } as const;
 
 /**
@@ -78,7 +78,7 @@ export const LIGHT_COLORS: ThemeColors = {
   purple: '#475569',        // Slate neutral for purchase/secondary
   purpleSoft: '#edf1f5',
   inputBg: '#ffffff',
-  tabBarBg: '#ffffff',
+  tabBarBg: 'rgba(255, 255, 255, 0.96)',
   bannerBg: '#0f4c75',      // Solid maritime blue banner (no gradient)
   bannerBorder: '#0b3b5b',
   shadow: '#0f1c2b',
@@ -115,7 +115,7 @@ export const DARK_COLORS: ThemeColors = {
   purple: '#94a3b8',
   purpleSoft: '#1a2430',
   inputBg: '#0d161e',
-  tabBarBg: '#0c141b',
+  tabBarBg: 'rgba(16, 26, 35, 0.96)',
   bannerBg: '#12324a',      // Solid deep sea banner (no gradient)
   bannerBorder: '#1f4b6c',
   shadow: '#000000',

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Alert,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Switch,
@@ -40,6 +41,15 @@ export function SettingsScreen({ navigation }: any) {
   } = useSyncStore();
 
   const [showProfileEdit, setShowProfileEdit] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([syncAllPortals(), syncWithCloud().catch(() => {})]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
   const [revealLicense, setRevealLicense] = useState(false);
   const [revealEmail, setRevealEmail] = useState(false);
   const [confirmState, setConfirmState] = useState<{
@@ -133,7 +143,21 @@ export function SettingsScreen({ navigation }: any) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        bounces
+        alwaysBounceVertical
+        overScrollMode="always"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary, colors.accent]}
+            progressBackgroundColor={colors.card}
+          />
+        }
+      >
         <ResponsiveContainer>
           <FadeInView>
           <View style={styles.topHeader}>
@@ -390,7 +414,7 @@ export function SettingsScreen({ navigation }: any) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 40 },
+  scroll: { padding: 16, paddingBottom: 116 },
   topHeader: { marginBottom: 12 },
   pageTitle: { fontFamily: FONTS.extrabold, fontSize: 21, letterSpacing: -0.4 },
   pageSub: { fontFamily: FONTS.regular, fontSize: 12, marginTop: 1 },

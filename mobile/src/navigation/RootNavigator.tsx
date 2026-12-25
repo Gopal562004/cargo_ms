@@ -7,10 +7,9 @@ import {
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../store/themeStore';
 import { useAuthStore } from '../store/authStore';
+import { FloatingTabBar } from '../components/FloatingTabBar';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { RegisterScreen } from '../screens/auth/RegisterScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
@@ -30,52 +29,13 @@ const RootStack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
 function MainTabs() {
-  const { colors } = useThemeStore();
-  const insets = useSafeAreaInsets();
-  const bottomPad = Math.max(insets.bottom, 10);
-
   return (
     <Tab.Navigator
-      screenOptions={({ route }) => ({
+      tabBar={(props) => <FloatingTabBar {...props} />}
+      screenOptions={{
         headerShown: false,
         animation: 'fade',
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: {
-          backgroundColor: colors.tabBarBg,
-          borderTopColor: colors.border,
-          borderTopWidth: 1,
-          height: undefined,
-          minHeight: 62 + bottomPad,
-          paddingBottom: bottomPad,
-          paddingTop: 8,
-          overflow: 'visible',
-        },
-        tabBarItemStyle: {
-          paddingVertical: 4,
-          justifyContent: 'center',
-          alignItems: 'center',
-          gap: 3,
-        },
-        tabBarLabelStyle: {
-          fontFamily: FONTS.semibold,
-          fontSize: 10.5,
-          lineHeight: 14,
-          marginTop: 1,
-          paddingBottom: 2,
-        },
-        tabBarIconStyle: {
-          marginBottom: 0,
-        },
-        tabBarIcon: ({ color, focused }) => {
-          let icon: keyof typeof Ionicons.glyphMap = 'grid-outline';
-          if (route.name === 'Dashboard') icon = focused ? 'grid' : 'grid-outline';
-          else if (route.name === 'Documents') icon = focused ? 'documents' : 'documents-outline';
-          else if (route.name === 'Billing') icon = focused ? 'receipt' : 'receipt-outline';
-          else if (route.name === 'Settings') icon = focused ? 'sync-circle' : 'sync-circle-outline';
-          return <Ionicons name={icon} size={20} color={color} />;
-        },
-      })}
+      }}
     >
       <Tab.Screen name="Dashboard" component={DashboardScreen} />
       <Tab.Screen name="Documents" component={DocumentsScreen} />

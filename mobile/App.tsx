@@ -12,6 +12,7 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { RootNavigator, navigationRef } from './src/navigation/RootNavigator';
 import { AnimatedSplash } from './src/components/AnimatedSplash';
+import { WebRubberBand } from './src/components/WebRubberBand';
 import { setupQuickActions } from './src/services/quickActionsService';
 import { useThemeStore } from './src/store/themeStore';
 import { useAuthStore } from './src/store/authStore';
@@ -98,7 +99,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
-      {fontsLoaded ? <RootNavigator /> : null}
+      <WebRubberBand>
+        {fontsLoaded ? <RootNavigator /> : null}
+      </WebRubberBand>
       {showSplash ? (
         <AnimatedSplash
           ready={fontsLoaded}

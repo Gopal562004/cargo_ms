@@ -37,21 +37,22 @@ import {
   StatCard,
   StatusPill,
   SubscriptionNoticeBanner,
-  SyncStatusBanner,
 } from '../../components/ui';
 import { DashboardAnalytics } from '../../components/DashboardAnalytics';
 import { BrandLogo } from '../../components/BrandLogo';
 import { FadeInView } from '../../components/FadeInView';
+import { DashboardSkeleton } from '../../components/Skeleton';
 import { RADII } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 
 export function DashboardScreen({ navigation }: any) {
-  const { colors, mode, toggleTheme } = useThemeStore();
+  const { colors } = useThemeStore();
   const { user } = useAuthStore();
   const { syncAllPortals, lastSyncedAt } = useSyncStore();
   const { maskEnabled, toggleMask } = usePrivacyStore();
 
   const [docs, setDocs] = useState<DocumentRecord[]>([]);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -59,6 +60,9 @@ export function DashboardScreen({ navigation }: any) {
       const { documents } = await getAllDocuments();
       setDocs(documents.filter((d) => isDocumentTypeAllowed(user, d.documentType)));
     } catch {}
+    finally {
+      setLoading(false);
+    }
   }, [user]);
 
   useFocusEffect(
@@ -143,70 +147,68 @@ export function DashboardScreen({ navigation }: any) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
+      {/* Fixed Header + Multi-Portal Sync Card (NEVER moves on pull-to-refresh) */}
+      <View style={styles.fixedTop}>
+        <ResponsiveContainer>
+          <View style={styles.topBrandBar}>
+            <View style={{ flex: 1, marginRight: 12 }}>
+              <BrandLogo size="sm" subtitle={user?.company || 'Logistics OS'} />
+            </View>
+            <View style={styles.headerActions}>
+              <TouchableOpacity
+                onPress={toggleMask}
+                style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+              >
+                <Ionicons
+                  name={maskEnabled ? 'eye-off-outline' : 'eye-outline'}
+                  size={17}
+                  color={maskEnabled ? colors.primaryText : colors.textSecondary}
+                />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Settings')}
+                style={[styles.avatar, { backgroundColor: colors.primary }]}
+              >
+                <Text style={[styles.avatarText, { color: colors.primaryFg }]}>
+                  {(user?.name || 'O').charAt(0).toUpperCase()}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={styles.greetingBlock}>
+            <Text style={[styles.userName, { color: colors.text }]} numberOfLines={1}>
+              Hi, {user?.name?.split(' ')[0] || 'Operator'}
+            </Text>
+            <Text style={[styles.scope, { color: colors.textMuted }]} numberOfLines={1}>
+              {getUserScopeSubtitle(user)}
+            </Text>
+          </View>
+
+          <SubscriptionNoticeBanner user={user} onPress={() => navigation.navigate('Settings')} />
+
+          <HeroBanner
+            eyebrow="OPERATIONS"
+            title="Multi-Portal Sync"
+            subtitle="Web, Desktop & Mobile synced to one workspace."
+            actionLabel="+ New"
+            onAction={() => navigation.navigate('NewDocument')}
+          />
+        </ResponsiveContainer>
+      </View>
+
+      {/* Scrollable Content strictly BELOW Multi-Portal Sync Card */}
       <ScrollView
         contentContainerStyle={styles.scroll}
+        bounces
+        alwaysBounceVertical
+        overScrollMode="always"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary, colors.accent]} progressBackgroundColor={colors.card} />
         }
       >
         <ResponsiveContainer>
         <FadeInView>
-        {/* Top Brand Bar + Greeting */}
-        <View style={styles.topBrandBar}>
-          <View style={{ flex: 1, marginRight: 12 }}>
-            <BrandLogo size="sm" subtitle={user?.company || 'Logistics OS'} />
-          </View>
-          <View style={styles.headerActions}>
-            <TouchableOpacity
-              onPress={toggleMask}
-              style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-            >
-              <Ionicons
-                name={maskEnabled ? 'eye-off-outline' : 'eye-outline'}
-                size={17}
-                color={maskEnabled ? colors.primaryText : colors.textSecondary}
-              />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={toggleTheme}
-              style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-            >
-              <Ionicons
-                name={mode === 'dark' ? 'sunny' : 'moon'}
-                size={17}
-                color={mode === 'dark' ? '#fbbf24' : colors.textSecondary}
-              />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => navigation.navigate('Settings')}
-              style={[styles.avatar, { backgroundColor: colors.primary }]}
-            >
-              <Text style={[styles.avatarText, { color: colors.primaryFg }]}>
-                {(user?.name || 'O').charAt(0).toUpperCase()}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={styles.greetingBlock}>
-          <Text style={[styles.userName, { color: colors.text }]} numberOfLines={1}>
-            Hi, {user?.name?.split(' ')[0] || 'Operator'}
-          </Text>
-          <Text style={[styles.scope, { color: colors.textMuted }]} numberOfLines={1}>
-            {getUserScopeSubtitle(user)}
-          </Text>
-        </View>
-
-        <SyncStatusBanner onPress={() => navigation.navigate('Settings')} />
-        <SubscriptionNoticeBanner user={user} onPress={() => navigation.navigate('Settings')} />
-
-        <HeroBanner
-          eyebrow="OPERATIONS"
-          title="Multi-Portal Sync"
-          subtitle="Web, Desktop & Mobile synced to one workspace."
-          actionLabel="+ New"
-          onAction={() => navigation.navigate('NewDocument')}
-        />
 
         {isExpired ? (
           <Card style={[styles.expiredBanner, { backgroundColor: colors.dangerSoft, borderColor: colors.danger }]}>
@@ -222,6 +224,10 @@ export function DashboardScreen({ navigation }: any) {
           </Card>
         ) : null}
 
+        {loading || refreshing ? (
+          <DashboardSkeleton />
+        ) : (
+        <>
         {/* KPI Grid */}
         <View style={styles.kpiRow}>
           <StatCard
@@ -281,7 +287,9 @@ export function DashboardScreen({ navigation }: any) {
                 { backgroundColor: colors.card, borderColor: colors.border },
               ]}
             >
-              <Ionicons name={qa.icon} size={18} color={colors.text} />
+              <View style={[styles.quickIcon, { backgroundColor: qa.bg }]}>
+                <Ionicons name={qa.icon} size={18} color={qa.color} />
+              </View>
               <Text style={[styles.quickLabel, { color: colors.text }]} numberOfLines={1}>
                 {qa.label}
               </Text>
@@ -364,6 +372,8 @@ export function DashboardScreen({ navigation }: any) {
             Last portal sync: {new Date(lastSyncedAt).toLocaleString()}
           </Text>
         ) : null}
+        </>
+        )}
         </FadeInView>
         </ResponsiveContainer>
       </ScrollView>
@@ -373,7 +383,8 @@ export function DashboardScreen({ navigation }: any) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 32 },
+  fixedTop: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 2 },
+  scroll: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 116 },
   topBrandBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   greetingBlock: { marginBottom: 12 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 14, gap: 10 },
@@ -389,14 +400,19 @@ const styles = StyleSheet.create({
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   quickItem: {
     width: '31.5%',
-    borderRadius: RADII.md,
+    borderRadius: RADII.lg,
     borderWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 6,
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
+    shadowColor: '#0f1c2b',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 1,
   },
-  quickIcon: { width: 36, height: 36, borderRadius: RADII.sm, alignItems: 'center', justifyContent: 'center' },
+  quickIcon: { width: 38, height: 38, borderRadius: RADII.md, alignItems: 'center', justifyContent: 'center' },
   quickLabel: { fontFamily: FONTS.semibold, fontSize: 10.5, textAlign: 'center' },
   adminCard: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
   adminIcon: { width: 36, height: 36, borderRadius: RADII.sm, alignItems: 'center', justifyContent: 'center' },

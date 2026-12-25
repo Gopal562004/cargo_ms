@@ -219,6 +219,8 @@ export function StatCard({
   label,
   value,
   subValue,
+  icon,
+  tone = 'primary',
   onPress,
 }: {
   label: string;
@@ -231,11 +233,27 @@ export function StatCard({
   const { colors } = useThemeStore();
   const { maskEnabled } = usePrivacyStore();
 
+  const toneMap = {
+    primary: { bg: colors.primarySoft, fg: colors.primaryText },
+    success: { bg: colors.successSoft, fg: colors.success },
+    warning: { bg: colors.warningSoft, fg: colors.warning },
+    info: { bg: colors.infoSoft, fg: colors.info },
+    purple: { bg: colors.purpleSoft, fg: colors.purple },
+    danger: { bg: colors.dangerSoft, fg: colors.danger },
+  }[tone];
+
   return (
     <Card onPress={onPress} style={styles.statCard}>
-      <Text style={[styles.statLabel, { color: colors.textMuted }]} numberOfLines={1}>
-        {label}
-      </Text>
+      <View style={styles.statTopRow}>
+        <Text style={[styles.statLabel, { color: colors.textMuted }]} numberOfLines={1}>
+          {label}
+        </Text>
+        {icon ? (
+          <View style={[styles.statIconWrap, { backgroundColor: toneMap.bg }]}>
+            <Ionicons name={icon} size={14} color={toneMap.fg} />
+          </View>
+        ) : null}
+      </View>
       <Text style={[styles.statValue, { color: colors.text }]} numberOfLines={1}>
         {value}
       </Text>
@@ -533,9 +551,14 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   card: {
-    borderRadius: RADII.md,
+    borderRadius: RADII.lg,
     borderWidth: 1,
-    padding: 13,
+    padding: 14,
+    shadowColor: '#0f1c2b',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 2,
   },
   button: {
     flexDirection: 'row',
@@ -602,7 +625,7 @@ const styles = StyleSheet.create({
   badgeDot: {
     width: 5,
     height: 5,
-    borderRadius: 1,
+    borderRadius: 2,
   },
   badgeText: {
     fontFamily: FONTS.bold,
@@ -613,15 +636,29 @@ const styles = StyleSheet.create({
   statCard: {
     flex: 1,
     minWidth: '46%',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
+    paddingVertical: 13,
+    paddingHorizontal: 13,
+  },
+  statTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+    marginBottom: 6,
+  },
+  statIconWrap: {
+    width: 26,
+    height: 26,
+    borderRadius: RADII.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   statLabel: {
     fontFamily: FONTS.semibold,
     fontSize: 10,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
-    marginBottom: 5,
+    flex: 1,
   },
   statValue: {
     fontFamily: FONTS.bold,
@@ -675,9 +712,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    borderRadius: RADII.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: RADII.md,
     borderWidth: 1,
     marginBottom: 12,
   },
@@ -709,11 +746,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderRadius: RADII.md,
+    borderRadius: RADII.lg,
     borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
     marginBottom: 12,
+    shadowColor: '#0f4c75',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.16,
+    shadowRadius: 14,
+    elevation: 4,
   },
   heroEyebrow: {
     fontFamily: FONTS.bold,

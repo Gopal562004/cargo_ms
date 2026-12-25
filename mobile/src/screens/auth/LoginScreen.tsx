@@ -62,7 +62,7 @@ export function LoginScreen({ navigation }: any) {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" bounces alwaysBounceVertical overScrollMode="always">
           <ResponsiveContainer>
           <FadeInView>
           {/* Top Bar */}

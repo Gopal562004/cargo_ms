@@ -3,6 +3,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -64,6 +65,7 @@ export function DocumentDetailScreen({ navigation, route }: any) {
   const templateData: Record<string, any> | undefined = route?.params?.templateData;
 
   const [loading, setLoading] = useState(initialMode === 'edit');
+  const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [previousStatus, setPreviousStatus] = useState<DocumentStatus | null>(null);
@@ -119,31 +121,41 @@ export function DocumentDetailScreen({ navigation, route }: any) {
     });
   }, [navigation, initialMode, documentType, documentNumber, isPurchase]);
 
+  const loadDocument = async (showSpinner = false) => {
+    if (initialMode !== 'edit' || !docId) return;
+    if (showSpinner) setLoading(true);
+    try {
+      const doc = await getDocumentById(docId);
+      setDocumentType(doc.documentType);
+      setCategory(doc.category);
+      setDocumentNumber(doc.documentNumber || '');
+      setTitle(doc.title || '');
+      setStatus(doc.status);
+      const d = doc.data || {};
+      setFormData(d);
+      if (Array.isArray(d.items) && d.items.length > 0) {
+        setItems(d.items);
+      }
+      const h = await getDocumentHistory(docId);
+      setHistory(h);
+    } catch (err: any) {
+      if (showSpinner) Alert.alert('Error', err?.message || 'Unable to load document');
+    } finally {
+      if (showSpinner) setLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (initialMode === 'edit' && docId) {
-      (async () => {
-        try {
-          const doc = await getDocumentById(docId);
-          setDocumentType(doc.documentType);
-          setCategory(doc.category);
-          setDocumentNumber(doc.documentNumber || '');
-          setTitle(doc.title || '');
-          setStatus(doc.status);
-          const d = doc.data || {};
-          setFormData(d);
-          if (Array.isArray(d.items) && d.items.length > 0) {
-            setItems(d.items);
-          }
-          const h = await getDocumentHistory(docId);
-          setHistory(h);
-        } catch (err: any) {
-          Alert.alert('Error', err?.message || 'Unable to load document');
-        } finally {
-          setLoading(false);
-        }
-      })();
+      loadDocument(true);
     }
   }, [initialMode, docId]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadDocument(false);
+    setRefreshing(false);
+  };
 
   // Live GST invoice totals
   const totals = useMemo(() => {
@@ -383,7 +395,24 @@ export function DocumentDetailScreen({ navigation, route }: any) {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          bounces
+          alwaysBounceVertical
+          overScrollMode="always"
+          refreshControl={
+            !isEditing && docId ? (
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                tintColor={colors.primary}
+                colors={[colors.primary, colors.accent]}
+                progressBackgroundColor={colors.card}
+              />
+            ) : undefined
+          }
+        >
           <ResponsiveContainer>
           {!isEditing ? (
             /* ─── READ-ONLY ACTUAL TEMPLATE VIEWER ─── */
@@ -1016,15 +1045,15 @@ const styles = StyleSheet.create({
   pdfRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
   statusChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   statusChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 4, borderWidth: 1 },
-  row2: { flexDirection: 'row', gap: 8 },
-  row3: { flexDirection: 'row', gap: 6 },
+  row2: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  row3: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   taxToggle: { flex: 1, paddingVertical: 8, borderRadius: 4, borderWidth: 1, alignItems: 'center' },
   itemsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   addItemBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   lineItemBox: { borderWidth: 1, borderRadius: 6, padding: 10, marginBottom: 8 },
   lineItemTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  gstRow: { flexDirection: 'row', gap: 5, marginTop: 2 },
-  gstChip: { flex: 1, paddingVertical: 5, borderRadius: 4, borderWidth: 1, alignItems: 'center' },
+  gstRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 2 },
+  gstChip: { flex: 1, minWidth: 44, paddingVertical: 6, borderRadius: 6, borderWidth: 1, alignItems: 'center' },
   totalsBox: { borderTopWidth: 1, paddingTop: 10, marginTop: 4, gap: 6 },
   totalLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   histRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1 },

@@ -345,8 +345,11 @@ export function TemplatesPartiesScreen({ navigation }: any) {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['bottom']}>
       <ScrollView
         contentContainerStyle={styles.scroll}
+        bounces
+        alwaysBounceVertical
+        overScrollMode="always"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary, colors.accent]} progressBackgroundColor={colors.card} />
         }
       >
         <ResponsiveContainer>
@@ -376,6 +379,9 @@ export function TemplatesPartiesScreen({ navigation }: any) {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            bounces
+            alwaysBounceHorizontal
+            overScrollMode="always"
             contentContainerStyle={styles.tabsRow}
           >
             {tabs.map((t) => {
@@ -672,7 +678,7 @@ export function TemplatesPartiesScreen({ navigation }: any) {
                 <Ionicons name="close" size={22} color={colors.textMuted} />
               </TouchableOpacity>
             </View>
-            <ScrollView style={{ maxHeight: 460 }}>
+            <ScrollView style={{ maxHeight: 460 }} bounces alwaysBounceVertical overScrollMode="always">
               <Input label="Template Title" placeholder="e.g. Standard DGD Invoice" value={tplName} onChangeText={setTplName} />
               <Input label="Issuer Company Name" value={tplIssuer} onChangeText={setTplIssuer} />
               <Input label="Issuer GSTIN" autoCapitalize="characters" value={tplIssuerGstin} onChangeText={setTplIssuerGstin} />
