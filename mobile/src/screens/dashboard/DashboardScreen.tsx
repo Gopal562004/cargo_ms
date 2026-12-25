@@ -14,6 +14,7 @@ import { useThemeStore } from '../../store/themeStore';
 import { useAuthStore } from '../../store/authStore';
 import { useSyncStore } from '../../store/syncStore';
 import { usePrivacyStore } from '../../store/privacyStore';
+import { useUpdateStore } from '../../store/updateStore';
 import { maskCurrency } from '../../utils/masking';
 import { getAllDocuments } from '../../services/documentService';
 import { DocumentRecord } from '../../types';
@@ -50,6 +51,8 @@ export function DashboardScreen({ navigation }: any) {
   const { user } = useAuthStore();
   const { syncAllPortals, lastSyncedAt } = useSyncStore();
   const { maskEnabled, toggleMask } = usePrivacyStore();
+  const { updateAvailable, bannerDismissed, dismissBanner, setModalVisible: setUpdateModalVisible } =
+    useUpdateStore();
 
   const [docs, setDocs] = useState<DocumentRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -194,6 +197,38 @@ export function DashboardScreen({ navigation }: any) {
             actionLabel="+ New"
             onAction={() => navigation.navigate('NewDocument')}
           />
+
+          {/* Compact Update Available Banner (shown right after splash when new update is ready) */}
+          {updateAvailable && !bannerDismissed ? (
+            <View
+              style={[
+                styles.updateBanner,
+                { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+              ]}
+            >
+              <Ionicons name="cloud-download-outline" size={18} color={colors.primaryText} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[styles.updateTitle, { color: colors.primaryText }]} numberOfLines={1}>
+                  New Update Available
+                </Text>
+                <Text style={[styles.updateSub, { color: colors.textSecondary }]} numberOfLines={1}>
+                  Install safely — data & settings stay intact
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setUpdateModalVisible(true)}
+                style={[styles.updateBtn, { backgroundColor: colors.primary }]}
+              >
+                <Text style={[styles.updateBtnText, { color: colors.primaryFg }]}>Update</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={dismissBanner}
+                hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+              >
+                <Ionicons name="close" size={16} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </ResponsiveContainer>
       </View>
 
@@ -396,6 +431,24 @@ const styles = StyleSheet.create({
   avatar: { width: 34, height: 34, borderRadius: RADII.md, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily: FONTS.bold, color: '#fff', fontSize: 14 },
   expiredBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  updateBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  updateTitle: { fontFamily: FONTS.bold, fontSize: 12 },
+  updateSub: { fontFamily: FONTS.regular, fontSize: 10.5 },
+  updateBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: RADII.sm,
+  },
+  updateBtnText: { fontFamily: FONTS.bold, fontSize: 11 },
   kpiRow: { flexDirection: 'row', gap: 8 },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   quickItem: {

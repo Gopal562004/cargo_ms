@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import * as Updates from 'expo-updates';
+import { useUpdateStore } from '../../store/updateStore';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
@@ -67,12 +67,18 @@ export function SettingsScreen({ navigation }: any) {
     refreshPendingCount,
   } = useSyncStore();
 
+  const {
+    updateAvailable,
+    checking: updateCheckBusy,
+    installing: installingUpdate,
+    modalVisible: updateModalOpen,
+    checkForUpdates,
+    installUpdate,
+    setModalVisible: setUpdateModalOpen,
+  } = useUpdateStore();
+
   const [activeTab, setActiveTab] = useState<SettingsTab>('ACCOUNT');
   const [pinModalOpen, setPinModalOpen] = useState(false);
-  const [updateCheckBusy, setUpdateCheckBusy] = useState(false);
-  const [updateAvailable, setUpdateAvailable] = useState(false);
-  const [updateModalOpen, setUpdateModalOpen] = useState(false);
-  const [installingUpdate, setInstallingUpdate] = useState(false);
 
   const [showProfileEdit, setShowProfileEdit] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -143,33 +149,11 @@ export function SettingsScreen({ navigation }: any) {
   };
 
   const handleCheckUpdates = async () => {
-    if (Platform.OS === 'web' || __DEV__) {
-      setUpdateAvailable(false);
-      setUpdateModalOpen(true);
-      return;
-    }
-    setUpdateCheckBusy(true);
-    try {
-      const res = await Updates.checkForUpdateAsync();
-      setUpdateAvailable(res.isAvailable);
-      setUpdateModalOpen(true);
-    } catch {
-      setUpdateAvailable(false);
-      setUpdateModalOpen(true);
-    } finally {
-      setUpdateCheckBusy(false);
-    }
+    await checkForUpdates(true);
   };
 
   const handleInstallUpdate = async () => {
-    setInstallingUpdate(true);
-    try {
-      await Updates.fetchUpdateAsync();
-      await Updates.reloadAsync();
-    } catch {
-      setInstallingUpdate(false);
-      setUpdateModalOpen(false);
-    }
+    await installUpdate();
   };
 
   const handleFullSync = async () => {

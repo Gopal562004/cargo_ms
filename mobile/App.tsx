@@ -20,7 +20,7 @@ import { useAuthStore } from './src/store/authStore';
 import { useSyncStore } from './src/store/syncStore';
 import { usePrivacyStore } from './src/store/privacyStore';
 import { useSecurityStore } from './src/store/securityStore';
-import * as Updates from 'expo-updates';
+import { useUpdateStore } from './src/store/updateStore';
 
 export default function App() {
   const { mode, loadTheme } = useThemeStore();
@@ -28,10 +28,15 @@ export default function App() {
   const { initSync, syncAllPortals } = useSyncStore();
   const { loadPrivacy } = usePrivacyStore();
   const { loadSecurity } = useSecurityStore();
+  const {
+    updateAvailable,
+    installing: installingUpdate,
+    modalVisible: updateModalVisible,
+    checkForUpdates,
+    installUpdate,
+    setModalVisible: setUpdateModalVisible,
+  } = useUpdateStore();
   const [showSplash, setShowSplash] = useState(true);
-  const [updateModalVisible, setUpdateModalVisible] = useState(false);
-  const [updateAvailable, setUpdateAvailable] = useState(false);
-  const [installingUpdate, setInstallingUpdate] = useState(false);
 
   const [fontsLoaded] = useFonts({
     PlusJakartaSans_400Regular,
@@ -53,28 +58,8 @@ export default function App() {
 
   // Automatic OTA update check on native startup (100% data-safe)
   useEffect(() => {
-    if (Platform.OS === 'web' || __DEV__) return;
-    (async () => {
-      try {
-        const res = await Updates.checkForUpdateAsync();
-        if (res.isAvailable) {
-          setUpdateAvailable(true);
-          setUpdateModalVisible(true);
-        }
-      } catch {}
-    })();
-  }, []);
-
-  const handleInstallStartupUpdate = async () => {
-    setInstallingUpdate(true);
-    try {
-      await Updates.fetchUpdateAsync();
-      await Updates.reloadAsync();
-    } catch {
-      setInstallingUpdate(false);
-      setUpdateModalVisible(false);
-    }
-  };
+    checkForUpdates(false);
+  }, [checkForUpdates]);
 
   // Immediately pull all live docs, contacts, templates & subscription when signed in
   // Also register app-icon Quick Actions and handle widget/shortcut deep links
@@ -149,11 +134,11 @@ export default function App() {
         noticeTitle="New CargoHub Update Available"
         noticeBody="A new over-the-air update is ready to install right inside the app."
         highlights={[
-          'Floating bottom navigation & instant Quick-Create modal',
-          'Admin PIN lock & improved sensitive data masking',
-          'Skeleton loaders, long-pull refresh & invoice fixes',
+          'Hardware Fingerprint & 4-digit PIN lock for Administration',
+          'Interactive animated CargoHub logo & clip-safe wordmark',
+          'Home update banner, tabbed Settings, skeleton loaders & long-pull refresh',
         ]}
-        onUpdate={handleInstallStartupUpdate}
+        onUpdate={installUpdate}
         onDismiss={() => setUpdateModalVisible(false)}
       />
     </SafeAreaProvider>

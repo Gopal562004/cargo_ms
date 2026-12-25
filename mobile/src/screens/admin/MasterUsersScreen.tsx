@@ -16,6 +16,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import { Platform } from 'react-native';
+import * as LocalAuthentication from 'expo-local-authentication';
 import { useThemeStore } from '../../store/themeStore';
 import { usePrivacyStore } from '../../store/privacyStore';
 import { useSecurityStore } from '../../store/securityStore';
@@ -87,6 +89,52 @@ export function MasterUsersScreen({ navigation }: any) {
       setUnlocked(true);
     }
   }, [securityLoaded, pinEnabled]);
+
+  const handleBiometricUnlock = React.useCallback(async () => {
+    if (Platform.OS === 'web') {
+      showNotice('Not Supported on Web', 'Use your 4-digit Admin PIN on web browsers.', 'primary');
+      return;
+    }
+    try {
+      const hasHardware = await LocalAuthentication.hasHardwareAsync();
+      if (!hasHardware) {
+        showNotice('No Biometric Sensor', 'This device does not have fingerprint or face hardware. Please use your 4-digit PIN.', 'warning');
+        return;
+      }
+      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+      if (!isEnrolled) {
+        showNotice('No Biometrics Enrolled', 'Add a fingerprint or face unlock in your phone settings first, or use your 4-digit PIN.', 'warning');
+        return;
+      }
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: 'Unlock Master Administration',
+        fallbackLabel: 'Use Admin PIN',
+        cancelLabel: 'Cancel',
+        disableDeviceFallback: false,
+      });
+      if (result.success) {
+        setUnlocked(true);
+      }
+    } catch (err: any) {
+      showNotice('Biometric Error', err?.message || 'Unable to verify fingerprint. Please use your PIN.', 'warning');
+    }
+  }, []);
+
+  // Auto-prompt fingerprint once when Administration opens with biometrics enabled
+  const bioPromptedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (
+      securityLoaded &&
+      pinEnabled &&
+      biometricEnabled &&
+      !unlocked &&
+      Platform.OS !== 'web' &&
+      !bioPromptedRef.current
+    ) {
+      bioPromptedRef.current = true;
+      handleBiometricUnlock();
+    }
+  }, [securityLoaded, pinEnabled, biometricEnabled, unlocked, handleBiometricUnlock]);
 
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1519,13 +1567,7 @@ export function MasterUsersScreen({ navigation }: any) {
         visible={securityLoaded && pinEnabled && !unlocked}
         mode="verify"
         showBiometric={biometricEnabled}
-        onBiometricPress={() => {
-          showNotice(
-            'Fingerprint Setup',
-            'Use your 4-digit Admin PIN right now. Hardware fingerprint unlock activates in the next native APK build with expo-local-authentication.',
-            'primary'
-          );
-        }}
+        onBiometricPress={handleBiometricUnlock}
         verifyFn={verifyPin}
         onSuccess={() => setUnlocked(true)}
         onCancel={() => navigation?.goBack?.()}
