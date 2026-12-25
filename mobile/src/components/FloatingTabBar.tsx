@@ -153,6 +153,8 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
+  const menuOpenRef = useRef(false);
+  menuOpenRef.current = menuOpen;
 
   const backdropAnim = useRef(new Animated.Value(0)).current;
   const sheetAnim = useRef(new Animated.Value(0)).current;
@@ -160,25 +162,31 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
   const fabScale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
+    backdropAnim.stopAnimation();
+    sheetAnim.stopAnimation();
+    plusRotate.stopAnimation();
+
+    // Rotate the '+' button independently so it never delays modal dismissal
+    Animated.spring(plusRotate, {
+      toValue: menuOpen ? 1 : 0,
+      damping: 18,
+      stiffness: 300,
+      useNativeDriver: true,
+    }).start();
+
     if (menuOpen) {
       setModalVisible(true);
       Animated.parallel([
         Animated.timing(backdropAnim, {
           toValue: 1,
-          duration: 180,
+          duration: 150,
           useNativeDriver: true,
         }),
         Animated.spring(sheetAnim, {
           toValue: 1,
-          damping: 22,
-          stiffness: 270,
-          mass: 0.85,
-          useNativeDriver: true,
-        }),
-        Animated.spring(plusRotate, {
-          toValue: 1,
-          damping: 16,
-          stiffness: 260,
+          damping: 24,
+          stiffness: 300,
+          mass: 0.8,
           useNativeDriver: true,
         }),
       ]).start();
@@ -186,22 +194,16 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
       Animated.parallel([
         Animated.timing(backdropAnim, {
           toValue: 0,
-          duration: 150,
+          duration: 100,
           useNativeDriver: true,
         }),
         Animated.timing(sheetAnim, {
           toValue: 0,
-          duration: 150,
+          duration: 100,
           useNativeDriver: true,
         }),
-        Animated.spring(plusRotate, {
-          toValue: 0,
-          damping: 18,
-          stiffness: 260,
-          useNativeDriver: true,
-        }),
-      ]).start(({ finished }) => {
-        if (finished) setModalVisible(false);
+      ]).start(() => {
+        if (!menuOpenRef.current) setModalVisible(false);
       });
     }
   }, [menuOpen, backdropAnim, sheetAnim, plusRotate]);
@@ -409,8 +411,9 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
         statusBarTranslucent
         onRequestClose={() => setMenuOpen(false)}
       >
-        <View style={styles.modalRoot}>
+        <View style={styles.modalRoot} pointerEvents={menuOpen ? 'auto' : 'none'}>
           <Animated.View
+            pointerEvents={menuOpen ? 'auto' : 'none'}
             style={[
               styles.backdrop,
               {
