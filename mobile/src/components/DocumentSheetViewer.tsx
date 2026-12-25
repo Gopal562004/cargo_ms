@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { DocumentCategory, DocumentStatus, InvoiceLineItem } from '../types';
 import { DOCUMENT_TYPES, GST_RATES, formatCurrency } from '../constants/cargo';
 import { usePrivacyStore } from '../store/privacyStore';
+import { useThemeStore } from '../store/themeStore';
 import { maskBankAccount, maskGstin } from '../utils/masking';
-import { RADII } from '../theme/colors';
+import { RADII, ThemeColors } from '../theme/colors';
 import { FONTS } from '../theme/typography';
 
 interface DocumentSheetViewerProps {
@@ -57,6 +58,11 @@ export function DocumentSheetViewer({
 }: DocumentSheetViewerProps) {
   const meta = DOCUMENT_TYPES[documentType];
   const { maskEnabled } = usePrivacyStore();
+  const { colors, mode } = useThemeStore();
+  const isDark = mode === 'dark';
+  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
+  const placeholderColor = colors.textMuted;
+  const altRowBg = isDark ? colors.cardElevated : '#f8fafc';
   const isTaxInvoice = documentType === 'TAX_INVOICE';
   const isPurchase = isTaxInvoice && data.invoiceKind === 'PURCHASE';
   const isSea = category === 'SEA_FREIGHT';
@@ -75,14 +81,14 @@ export function DocumentSheetViewer({
                 <TextInput
                   style={[styles.companyName, styles.editInput, styles.fullInput]}
                   placeholder="COMPANY NAME"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={placeholderColor}
                   value={data.companyName || ''}
                   onChangeText={(v) => setField('companyName', v)}
                 />
                 <TextInput
                   style={[styles.smallText, styles.editInput, styles.fullInput]}
                   placeholder="Company Address"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={placeholderColor}
                   multiline
                   value={data.companyAddress || ''}
                   onChangeText={(v) => setField('companyAddress', v)}
@@ -90,7 +96,7 @@ export function DocumentSheetViewer({
                 <TextInput
                   style={[styles.smallBold, styles.editInput, styles.fullInput]}
                   placeholder="Company GSTIN"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={placeholderColor}
                   autoCapitalize="characters"
                   value={data.companyGstin || ''}
                   onChangeText={(v) => setField('companyGstin', v)}
@@ -124,14 +130,14 @@ export function DocumentSheetViewer({
                 <TextInput
                   style={[styles.invNoText, styles.editInput, styles.fullInput, { textAlign: 'right' }]}
                   placeholder="INV/001/26-27"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={placeholderColor}
                   value={documentNumber || ''}
                   onChangeText={onChangeNumber}
                 />
                 <TextInput
                   style={[styles.smallText, styles.editInput, styles.fullInput, { textAlign: 'right' }]}
                   placeholder="DD/MM/YYYY"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={placeholderColor}
                   value={data.invoiceDate || data.billDate || ''}
                   onChangeText={(v) => setField(isPurchase ? 'billDate' : 'invoiceDate', v)}
                 />
@@ -160,14 +166,14 @@ export function DocumentSheetViewer({
                 <TextInput
                   style={[styles.cellTitle, styles.editInput]}
                   placeholder={isPurchase ? 'Vendor Name' : 'Buyer Name'}
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={placeholderColor}
                   value={isPurchase ? data.vendorName || '' : data.buyerName || ''}
                   onChangeText={(v) => setField(isPurchase ? 'vendorName' : 'buyerName', v)}
                 />
                 <TextInput
                   style={[styles.smallText, styles.editInput]}
                   placeholder="Billing Address"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={placeholderColor}
                   multiline
                   value={isPurchase ? data.vendorAddress || '' : data.buyerAddress || ''}
                   onChangeText={(v) => setField(isPurchase ? 'vendorAddress' : 'buyerAddress', v)}
@@ -175,7 +181,7 @@ export function DocumentSheetViewer({
                 <TextInput
                   style={[styles.smallBold, styles.editInput]}
                   placeholder="GSTIN"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={placeholderColor}
                   autoCapitalize="characters"
                   value={isPurchase ? data.vendorGstin || '' : data.buyerGstin || ''}
                   onChangeText={(v) => setField(isPurchase ? 'vendorGstin' : 'buyerGstin', v)}
@@ -212,14 +218,14 @@ export function DocumentSheetViewer({
                 <TextInput
                   style={[styles.kvLine, styles.editInput]}
                   placeholder="AWB / Ref No."
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={placeholderColor}
                   value={data.airwayBillNo || ''}
                   onChangeText={(v) => setField('airwayBillNo', v)}
                 />
                 <TextInput
                   style={[styles.kvLine, styles.editInput]}
                   placeholder="Place of Supply"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={placeholderColor}
                   value={data.placeOfSupply || ''}
                   onChangeText={(v) => setField('placeOfSupply', v)}
                 />
@@ -232,13 +238,13 @@ export function DocumentSheetViewer({
                         onPress={() => setField('taxType', tt)}
                         style={[
                           styles.inlineChip,
-                          active && { backgroundColor: '#0f4c75', borderColor: '#0f4c75' },
+                          active && { backgroundColor: colors.primary, borderColor: colors.primary },
                         ]}
                       >
                         <Text
                           style={[
                             styles.inlineChipText,
-                            active && { color: '#ffffff' },
+                            active && { color: colors.primaryFg },
                           ]}
                         >
                           {tt === 'INTRA_STATE' ? 'CGST+SGST' : 'IGST'}
@@ -294,7 +300,7 @@ export function DocumentSheetViewer({
                 key={idx}
                 style={[
                   styles.editItemCard,
-                  idx % 2 === 1 && { backgroundColor: '#f8fafc' },
+                  idx % 2 === 1 && { backgroundColor: altRowBg },
                 ]}
               >
                 {/* Row 1: index + full-width description + delete */}
@@ -305,7 +311,7 @@ export function DocumentSheetViewer({
                   <TextInput
                     style={[styles.tdBold, styles.editInput, { flex: 1, minWidth: 0, marginTop: 0 }]}
                     placeholder="Item description..."
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor={placeholderColor}
                     value={it.description}
                     onChangeText={(v) => onUpdateItem?.(idx, { description: v })}
                   />
@@ -314,7 +320,7 @@ export function DocumentSheetViewer({
                       onPress={() => onRemoveItem?.(idx)}
                       style={styles.deleteItemBtn}
                     >
-                      <Ionicons name="trash-outline" size={14} color="#b91c1c" />
+                      <Ionicons name="trash-outline" size={14} color={colors.danger} />
                     </TouchableOpacity>
                   ) : null}
                 </View>
@@ -326,7 +332,7 @@ export function DocumentSheetViewer({
                     <TextInput
                       style={[styles.td, styles.editInput, styles.fullInput]}
                       placeholder="996713"
-                      placeholderTextColor="#94a3b8"
+                      placeholderTextColor={placeholderColor}
                       value={it.hsnCode || ''}
                       onChangeText={(v) => onUpdateItem?.(idx, { hsnCode: v })}
                     />
@@ -369,10 +375,10 @@ export function DocumentSheetViewer({
                           onPress={() => onUpdateItem?.(idx, { gstRate: r })}
                           style={[
                             styles.gstMini,
-                            act && { backgroundColor: '#0f4c75', borderColor: '#0f4c75' },
+                            act && { backgroundColor: colors.primary, borderColor: colors.primary },
                           ]}
                         >
-                          <Text style={[styles.gstMiniText, act && { color: '#fff' }]}>
+                          <Text style={[styles.gstMiniText, act && { color: colors.primaryFg }]}>
                             {r}%
                           </Text>
                         </TouchableOpacity>
@@ -389,7 +395,7 @@ export function DocumentSheetViewer({
               key={idx}
               style={[
                 styles.tableRow,
-                idx % 2 === 1 && { backgroundColor: '#f8fafc' },
+                idx % 2 === 1 && { backgroundColor: altRowBg },
               ]}
             >
               <Text style={[styles.td, { width: 20 }]}>{idx + 1}</Text>
@@ -414,7 +420,7 @@ export function DocumentSheetViewer({
 
         {editable && onAddItem ? (
           <TouchableOpacity onPress={onAddItem} style={styles.addRowBtn}>
-            <Ionicons name="add-circle-outline" size={15} color="#0f4c75" />
+            <Ionicons name="add-circle-outline" size={15} color={colors.primaryText} />
             <Text style={styles.addRowText}>Add Line Item</Text>
           </TouchableOpacity>
         ) : null}
@@ -459,7 +465,7 @@ export function DocumentSheetViewer({
                 <TextInput
                   style={[styles.smallText, styles.editInput]}
                   placeholder="Bank Name"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={placeholderColor}
                   value={data.bankName || ''}
                   onChangeText={(v) => setField('bankName', v)}
                 />
@@ -467,14 +473,14 @@ export function DocumentSheetViewer({
                   <TextInput
                     style={[styles.smallText, styles.editInput, { flex: 1, minWidth: 0 }]}
                     placeholder="Account Number"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor={placeholderColor}
                     value={data.accountNumber || ''}
                     onChangeText={(v) => setField('accountNumber', v)}
                   />
                   <TextInput
                     style={[styles.smallText, styles.editInput, { flex: 1, minWidth: 0 }]}
                     placeholder="IFSC Code"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor={placeholderColor}
                     autoCapitalize="characters"
                     value={data.ifscCode || ''}
                     onChangeText={(v) => setField('ifscCode', v)}
@@ -523,14 +529,14 @@ export function DocumentSheetViewer({
               <TextInput
                 style={[styles.invNoText, styles.editInput, styles.fullInput]}
                 placeholder={isAir ? '176-12345678' : 'DOC-2026-001'}
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor={placeholderColor}
                 value={documentNumber || ''}
                 onChangeText={onChangeNumber}
               />
               <TextInput
                 style={[styles.smallText, styles.editInput, styles.fullInput]}
                 placeholder="Reference title (optional)"
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor={placeholderColor}
                 value={title || ''}
                 onChangeText={onChangeTitle}
               />
@@ -549,14 +555,14 @@ export function DocumentSheetViewer({
           <Ionicons
             name={isSea ? 'boat' : isAir ? 'airplane' : 'cube'}
             size={14}
-            color="#0f4c75"
+            color={colors.primaryText}
           />
           {editable ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
               <TextInput
                 style={[styles.routeText, styles.editInput, { width: 44, textAlign: 'center', paddingVertical: 1, marginTop: 0 }]}
                 placeholder={isSea ? 'POL' : 'BOM'}
-                placeholderTextColor="#64748b"
+                placeholderTextColor={placeholderColor}
                 autoCapitalize="characters"
                 value={data[originKey] || ''}
                 onChangeText={(v) => setField(originKey, v)}
@@ -565,7 +571,7 @@ export function DocumentSheetViewer({
               <TextInput
                 style={[styles.routeText, styles.editInput, { width: 44, textAlign: 'center', paddingVertical: 1, marginTop: 0 }]}
                 placeholder={isSea ? 'POD' : 'DXB'}
-                placeholderTextColor="#64748b"
+                placeholderTextColor={placeholderColor}
                 autoCapitalize="characters"
                 value={data[destKey] || ''}
                 onChangeText={(v) => setField(destKey, v)}
@@ -587,7 +593,7 @@ export function DocumentSheetViewer({
             <TextInput
               style={[styles.cellTitle, styles.editInput, { minHeight: 46 }]}
               placeholder="Shipper name & address..."
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={placeholderColor}
               multiline
               value={data.shipperName || ''}
               onChangeText={(v) => setField('shipperName', v)}
@@ -602,7 +608,7 @@ export function DocumentSheetViewer({
             <TextInput
               style={[styles.cellTitle, styles.editInput, { minHeight: 46 }]}
               placeholder="Consignee name & address..."
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={placeholderColor}
               multiline
               value={data.consigneeName || ''}
               onChangeText={(v) => setField('consigneeName', v)}
@@ -621,7 +627,7 @@ export function DocumentSheetViewer({
             <TextInput
               style={[styles.metricVal, styles.editInput]}
               placeholder={isSea ? 'MSC' : 'EK 501'}
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={placeholderColor}
               value={data[vesselKey] || ''}
               onChangeText={(v) => setField(vesselKey, v)}
             />
@@ -635,7 +641,7 @@ export function DocumentSheetViewer({
             <TextInput
               style={[styles.metricVal, styles.editInput]}
               placeholder="0"
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={placeholderColor}
               keyboardType="numeric"
               value={String(data.pieces || '')}
               onChangeText={(v) => setField('pieces', v)}
@@ -650,7 +656,7 @@ export function DocumentSheetViewer({
             <TextInput
               style={[styles.metricVal, styles.editInput]}
               placeholder="KG"
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={placeholderColor}
               keyboardType="numeric"
               value={String(data.grossWeight || '')}
               onChangeText={(v) => setField('grossWeight', v)}
@@ -667,7 +673,7 @@ export function DocumentSheetViewer({
             <TextInput
               style={[styles.metricVal, styles.editInput]}
               placeholder="GEN"
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={placeholderColor}
               autoCapitalize="characters"
               value={data.handlingInfo || ''}
               onChangeText={(v) => setField('handlingInfo', v)}
@@ -685,7 +691,7 @@ export function DocumentSheetViewer({
           <TextInput
             style={[styles.goodsText, styles.editInput, { minHeight: 62 }]}
             placeholder="Describe cargo contents, UN numbers, dimensions..."
-            placeholderTextColor="#94a3b8"
+            placeholderTextColor={placeholderColor}
             multiline
             value={data.goodsDescription || ''}
             onChangeText={(v) => setField('goodsDescription', v)}
@@ -707,23 +713,33 @@ export function DocumentSheetViewer({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ThemeColors, isDark: boolean) {
+  const accent = isDark ? colors.primaryText : '#0f4c75';
+  const surface = isDark ? colors.card : '#ffffff';
+  const subSurface = isDark ? colors.cardElevated : '#f8fafc';
+  const inputBg = isDark ? colors.inputBg : '#f1f6fa';
+  const headerStrip = isDark ? colors.primarySoft : '#e6f0f7';
+  const lineBorder = isDark ? colors.border : '#cbd5e1';
+  const rowBorder = isDark ? colors.border : '#e2e8f0';
+
+  return StyleSheet.create({
   paper: {
-    backgroundColor: '#ffffff',
+    backgroundColor: surface,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: lineBorder,
     borderRadius: RADII.sm,
     overflow: 'hidden',
     marginBottom: 12,
   },
   editInput: {
-    backgroundColor: '#f1f6fa',
+    backgroundColor: inputBg,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: lineBorder,
     borderRadius: 3,
     paddingHorizontal: 5,
     paddingVertical: 2,
     marginTop: 2,
+    color: colors.text,
   },
   fullInput: {
     width: '100%',
@@ -735,7 +751,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     padding: 12,
     borderBottomWidth: 1.5,
-    borderBottomColor: '#0f4c75',
+    borderBottomColor: accent,
     gap: 10,
   },
   invHeaderLeft: {
@@ -750,11 +766,11 @@ const styles = StyleSheet.create({
   companyName: {
     fontFamily: FONTS.extrabold,
     fontSize: 14,
-    color: '#0f1c2b',
+    color: colors.text,
     letterSpacing: -0.2,
   },
   docTag: {
-    backgroundColor: '#0f4c75',
+    backgroundColor: colors.primary,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 2,
@@ -763,7 +779,7 @@ const styles = StyleSheet.create({
   },
   docTagText: {
     fontFamily: FONTS.bold,
-    color: '#ffffff',
+    color: colors.primaryFg,
     fontSize: 9.5,
     letterSpacing: 0.7,
     textTransform: 'uppercase',
@@ -771,26 +787,26 @@ const styles = StyleSheet.create({
   invNoText: {
     fontFamily: FONTS.extrabold,
     fontSize: 13.5,
-    color: '#0f1c2b',
+    color: colors.text,
     marginTop: 2,
   },
   smallText: {
     fontFamily: FONTS.regular,
     fontSize: 10.5,
-    color: '#475569',
+    color: colors.textSecondary,
     marginTop: 2,
     lineHeight: 14,
   },
   smallBold: {
     fontFamily: FONTS.bold,
     fontSize: 10,
-    color: '#0f1c2b',
+    color: colors.text,
     marginTop: 3,
   },
   gridRow: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: '#cbd5e1',
+    borderBottomColor: lineBorder,
   },
   gridCell: {
     flex: 1,
@@ -799,29 +815,29 @@ const styles = StyleSheet.create({
   },
   borderRight: {
     borderRightWidth: 1,
-    borderRightColor: '#cbd5e1',
+    borderRightColor: lineBorder,
   },
   cellLabel: {
     fontFamily: FONTS.bold,
     fontSize: 8.5,
-    color: '#64748b',
+    color: colors.textMuted,
     letterSpacing: 0.6,
     marginBottom: 3,
   },
   cellTitle: {
     fontFamily: FONTS.bold,
     fontSize: 11.5,
-    color: '#0f1c2b',
+    color: colors.text,
   },
   kvLine: {
     fontFamily: FONTS.medium,
     fontSize: 10.5,
-    color: '#0f1c2b',
+    color: colors.text,
     marginTop: 2,
   },
   kvKey: {
     fontFamily: FONTS.bold,
-    color: '#64748b',
+    color: colors.textMuted,
   },
   inlineToggleRow: {
     flexDirection: 'row',
@@ -832,8 +848,8 @@ const styles = StyleSheet.create({
   inlineChip: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    backgroundColor: '#f8fafc',
+    borderColor: lineBorder,
+    backgroundColor: subSurface,
     borderRadius: 3,
     paddingVertical: 4,
     alignItems: 'center',
@@ -841,20 +857,20 @@ const styles = StyleSheet.create({
   inlineChipText: {
     fontFamily: FONTS.bold,
     fontSize: 9,
-    color: '#334155',
+    color: colors.textSecondary,
   },
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: '#e6f0f7',
+    backgroundColor: headerStrip,
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderBottomWidth: 1,
-    borderBottomColor: '#cbd5e1',
+    borderBottomColor: lineBorder,
   },
   th: {
     fontFamily: FONTS.bold,
     fontSize: 9.5,
-    color: '#0f4c75',
+    color: accent,
     textTransform: 'uppercase',
   },
   tableRow: {
@@ -862,30 +878,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 7,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: rowBorder,
     alignItems: 'center',
     gap: 3,
   },
   td: {
     fontFamily: FONTS.regular,
     fontSize: 10.5,
-    color: '#1e293b',
+    color: colors.textSecondary,
   },
   tdBold: {
     fontFamily: FONTS.bold,
     fontSize: 10.5,
-    color: '#0f1c2b',
+    color: colors.text,
   },
   tdSub: {
     fontFamily: FONTS.regular,
     fontSize: 9.5,
-    color: '#64748b',
+    color: colors.textMuted,
   },
   editItemCard: {
     paddingHorizontal: 10,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: rowBorder,
     gap: 8,
   },
   editItemTopRow: {
@@ -897,7 +913,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 4,
-    backgroundColor: '#e6f0f7',
+    backgroundColor: headerStrip,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -905,13 +921,13 @@ const styles = StyleSheet.create({
   editItemIndexText: {
     fontFamily: FONTS.bold,
     fontSize: 10,
-    color: '#0f4c75',
+    color: accent,
   },
   deleteItemBtn: {
     width: 28,
     height: 28,
     borderRadius: 4,
-    backgroundColor: '#fceeee',
+    backgroundColor: colors.dangerSoft,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -924,7 +940,7 @@ const styles = StyleSheet.create({
   miniLabel: {
     fontFamily: FONTS.bold,
     fontSize: 8.5,
-    color: '#64748b',
+    color: colors.textMuted,
     letterSpacing: 0.4,
     marginBottom: 1,
   },
@@ -938,7 +954,7 @@ const styles = StyleSheet.create({
   editAmtText: {
     fontFamily: FONTS.extrabold,
     fontSize: 12,
-    color: '#0f1c2b',
+    color: colors.text,
     fontVariant: ['tabular-nums'],
   },
   editGstRow: {
@@ -949,7 +965,7 @@ const styles = StyleSheet.create({
   editGstLabel: {
     fontFamily: FONTS.bold,
     fontSize: 9,
-    color: '#64748b',
+    color: colors.textMuted,
     letterSpacing: 0.4,
     width: 24,
   },
@@ -963,17 +979,17 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 38,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: lineBorder,
     borderRadius: 4,
     paddingHorizontal: 4,
     paddingVertical: 4,
-    backgroundColor: '#fff',
+    backgroundColor: surface,
     alignItems: 'center',
   },
   gstMiniText: {
     fontFamily: FONTS.bold,
     fontSize: 9.5,
-    color: '#475569',
+    color: colors.textSecondary,
   },
   addRowBtn: {
     flexDirection: 'row',
@@ -982,19 +998,19 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#cbd5e1',
-    backgroundColor: '#f8fafc',
+    borderBottomColor: lineBorder,
+    backgroundColor: subSurface,
   },
   addRowText: {
     fontFamily: FONTS.bold,
     fontSize: 11,
-    color: '#0f4c75',
+    color: accent,
   },
   totalsWrap: {
     alignItems: 'flex-end',
     padding: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: rowBorder,
   },
   totalsTable: {
     width: '68%',
@@ -1008,44 +1024,44 @@ const styles = StyleSheet.create({
   totKey: {
     fontFamily: FONTS.medium,
     fontSize: 11,
-    color: '#475569',
+    color: colors.textSecondary,
   },
   totVal: {
     fontFamily: FONTS.semibold,
     fontSize: 11,
-    color: '#0f1c2b',
+    color: colors.text,
     fontVariant: ['tabular-nums'],
   },
   grandLine: {
     marginTop: 4,
     paddingTop: 6,
     borderTopWidth: 1.5,
-    borderTopColor: '#0f4c75',
+    borderTopColor: accent,
   },
   grandKey: {
     fontFamily: FONTS.extrabold,
     fontSize: 12,
-    color: '#0f4c75',
+    color: accent,
   },
   grandVal: {
     fontFamily: FONTS.extrabold,
     fontSize: 13,
-    color: '#0f4c75',
+    color: accent,
     fontVariant: ['tabular-nums'],
   },
   bankBox: {
     padding: 10,
-    backgroundColor: '#f8fafc',
+    backgroundColor: subSurface,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: rowBorder,
   },
   routePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#e6f0f7',
+    backgroundColor: headerStrip,
     borderWidth: 1,
-    borderColor: '#bdd6e8',
+    borderColor: isDark ? colors.borderStrong : '#bdd6e8',
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 3,
@@ -1053,13 +1069,13 @@ const styles = StyleSheet.create({
   routeText: {
     fontFamily: FONTS.extrabold,
     fontSize: 11,
-    color: '#0f4c75',
+    color: accent,
   },
   metricsStrip: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: '#cbd5e1',
-    backgroundColor: '#f8fafc',
+    borderBottomColor: lineBorder,
+    backgroundColor: subSurface,
   },
   metricBox: {
     flex: 1,
@@ -1069,19 +1085,19 @@ const styles = StyleSheet.create({
   metricVal: {
     fontFamily: FONTS.bold,
     fontSize: 10.5,
-    color: '#0f1c2b',
+    color: colors.text,
     width: '100%',
   },
   goodsBox: {
     padding: 12,
     minHeight: 72,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: rowBorder,
   },
   goodsText: {
     fontFamily: FONTS.regular,
     fontSize: 11,
-    color: '#1e293b',
+    color: colors.textSecondary,
     lineHeight: 16,
     marginTop: 3,
   },
@@ -1090,11 +1106,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#f8fafc',
+    backgroundColor: subSurface,
   },
   footerTiny: {
     fontFamily: FONTS.medium,
     fontSize: 9.5,
-    color: '#64748b',
+    color: colors.textMuted,
   },
 });
+}
