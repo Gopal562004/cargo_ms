@@ -44,6 +44,8 @@ export default function App() {
     remoteBuild,
     updateAvailable,
     installing: installingUpdate,
+    downloadProgress,
+    installError,
     modalVisible: updateModalVisible,
     checkForUpdates,
     installUpdate,
@@ -164,6 +166,8 @@ export default function App() {
         visible={!showSplash && !needsConsent && !isAccessLocked && updateModalVisible && updateAvailable}
         updateAvailable={updateAvailable}
         installing={installingUpdate}
+        downloadProgress={downloadProgress}
+        installError={installError}
         version={remoteBuild?.version || currentVersion}
         noticeTitle={remoteBuild?.title || 'New CargoHub APK Build Available'}
         noticeBody={

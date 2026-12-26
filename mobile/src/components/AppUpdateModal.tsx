@@ -17,6 +17,8 @@ export interface AppUpdateModalProps {
   visible: boolean;
   updateAvailable: boolean;
   installing?: boolean;
+  downloadProgress?: number;
+  installError?: string;
   version: string;
   noticeTitle?: string;
   noticeBody?: string;
@@ -29,6 +31,8 @@ export function AppUpdateModal({
   visible,
   updateAvailable,
   installing = false,
+  downloadProgress = 0,
+  installError = '',
   version,
   noticeTitle,
   noticeBody,
@@ -102,6 +106,34 @@ export function AppUpdateModal({
               100% Data Safe: your documents, offline queue, PIN, and settings stay completely intact after updating.
             </Text>
           </View>
+
+          {installing && downloadProgress > 0 ? (
+            <View style={{ marginBottom: 12 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
+                <Text style={{ color: colors.textSecondary, fontFamily: FONTS.semibold, fontSize: 11.5 }}>
+                  Downloading update in-app...
+                </Text>
+                <Text style={{ color: colors.primaryText, fontFamily: FONTS.bold, fontSize: 11.5 }}>
+                  {Math.round(downloadProgress * 100)}%
+                </Text>
+              </View>
+              <View style={{ height: 6, backgroundColor: colors.bgSecondary, borderRadius: 2, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
+                <View
+                  style={{
+                    height: '100%',
+                    width: `${Math.round(downloadProgress * 100)}%`,
+                    backgroundColor: colors.primary,
+                  }}
+                />
+              </View>
+            </View>
+          ) : null}
+
+          {installError ? (
+            <Text style={{ color: colors.danger, fontFamily: FONTS.semibold, fontSize: 11.5, marginBottom: 10 }}>
+              {installError}
+            </Text>
+          ) : null}
 
           <View style={styles.actions}>
             {updateAvailable ? (
