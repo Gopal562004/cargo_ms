@@ -131,6 +131,79 @@ export async function computeNextInvoiceNumber(userId, options = {}) {
 }
 
 /**
+ * Resolve a readable operator label for audit logs (falls back to userId safely).
+ */
+async function getActorLabel(userId) {
+  if (!userId) return 'System';
+  try {
+    const actor = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { name: true, username: true, email: true },
+    });
+    return actor?.name || actor?.username || actor?.email || userId;
+  } catch {
+    return userId;
+  }
+}
+
+/**
+ * Produce a concise, human-readable summary of what changed during an edit.
+ */
+function buildEditSummary(existing, existingData, nextData, docData, packages) {
+  const changes = [];
+
+  if (docData.title && docData.title !== existing.title) {
+    changes.push('Title');
+  }
+  if (docData.documentNumber && docData.documentNumber !== existing.documentNumber) {
+    changes.push(`Doc # (${existing.documentNumber} → ${docData.documentNumber})`);
+  }
+
+  const fieldGroups = [
+    { label: 'Issuer/Company', keys: ['companyName', 'companyAddress', 'companyGstin', 'shipperName', 'shipperAddress'] },
+    { label: 'Buyer/Consignee', keys: ['buyerName', 'buyerAddress', 'buyerGstin', 'consigneeName', 'consigneeAddress'] },
+    { label: 'Bank Details', keys: ['bankName', 'accountNumber', 'ifscCode', 'branchName'] },
+    { label: 'Tax/GST Regime', keys: ['taxType', 'placeOfSupply', 'invoiceKind'] },
+    { label: 'Shipment Info', keys: ['awbNumber', 'mawbNumber', 'hawbNumber', 'bolNumber', 'vesselName', 'flightNumber', 'origin', 'destination', 'portOfLoading', 'portOfDischarge'] },
+    { label: 'Dates', keys: ['invoiceDate', 'dueDate', 'flightDate', 'etd', 'eta'] },
+  ];
+
+  for (const group of fieldGroups) {
+    const modified = group.keys.some(
+      (k) => k in nextData && JSON.stringify(existingData[k] ?? '') !== JSON.stringify(nextData[k] ?? '')
+    );
+    if (modified) changes.push(group.label);
+  }
+
+  if (Array.isArray(nextData.items)) {
+    const prevItems = Array.isArray(existingData.items) ? existingData.items : [];
+    if (JSON.stringify(prevItems) !== JSON.stringify(nextData.items)) {
+      changes.push(
+        prevItems.length !== nextData.items.length
+          ? `Line items (${prevItems.length} → ${nextData.items.length})`
+          : `Line items (${nextData.items.length})`
+      );
+    }
+  }
+
+  const prevTotal = Number(existingData.grandTotal ?? existingData.totalAmount ?? 0);
+  const nextTotal = Number(nextData.grandTotal ?? nextData.totalAmount ?? prevTotal);
+  if (Math.abs(nextTotal - prevTotal) >= 0.01) {
+    changes.push(`Total (₹${prevTotal.toLocaleString('en-IN')} → ₹${nextTotal.toLocaleString('en-IN')})`);
+  }
+
+  if (packages !== undefined) {
+    changes.push(`Packages (${Array.isArray(packages) ? packages.length : 0})`);
+  }
+
+  const nextVer = (Number(existing.version) || 1) + 1;
+  if (changes.length === 0) {
+    return `Document edited & saved (v${nextVer})`;
+  }
+  return `Edited (v${nextVer}): ${changes.join(', ')}`;
+}
+
+/**
  * Create a new document.
  */
 export async function createDocument({ documentType, title, documentNumber, data, packages }, userId) {
@@ -174,6 +247,7 @@ export async function createDocument({ documentType, title, documentNumber, data
   }
 
   const finalData = documentType === 'TAX_INVOICE' ? { ...(data || {}), invoiceNumber: docNumber } : (data || {});
+  const actorLabel = await getActorLabel(userId);
 
   const document = await prisma.document.create({
     data: {
@@ -186,8 +260,8 @@ export async function createDocument({ documentType, title, documentNumber, data
       statusHistory: {
         create: {
           status: 'DRAFT',
-          note: 'Document created',
-          changedBy: userId,
+          note: `Document created (${docNumber})`,
+          changedBy: actorLabel,
         },
       },
       ...(packages && packages.length > 0 && {
@@ -300,24 +374,32 @@ export async function updateDocument(id, userId, updateData) {
   }
 
   const { packages, status, statusNote, ...docData } = updateData;
+  const existingData = parseJsonField(existing.data, {});
+  const mergedData = docData.data ? { ...existingData, ...docData.data } : existingData;
+  const actorLabel = await getActorLabel(userId);
+  const editSummary = buildEditSummary(existing, existingData, mergedData, docData, packages);
+  const statusChanged = Boolean(status && status !== existing.status);
+  const historyNote = statusChanged
+    ? statusNote
+      ? `${statusNote} · ${editSummary}`
+      : `Status changed (${existing.status} → ${status}) · ${editSummary}`
+    : statusNote || editSummary;
 
-  // Build update query
+  // Build update query — ALWAYS record an audit entry in statusHistory
   const updateQuery = {
     ...docData,
     version: { increment: 1 },
-    ...(status && { status }),
+    ...(statusChanged && { status }),
     ...(docData.data && {
-      data: dehydrateDocumentData({ ...parseJsonField(existing.data, {}), ...docData.data }),
+      data: dehydrateDocumentData(mergedData),
     }),
-    ...(status && {
-      statusHistory: {
-        create: {
-          status,
-          note: statusNote || `Status updated to ${status}`,
-          changedBy: userId,
-        },
+    statusHistory: {
+      create: {
+        status: statusChanged ? status : existing.status,
+        note: historyNote,
+        changedBy: actorLabel,
       },
-    }),
+    },
   };
 
   // Handle packages update — delete all and recreate
@@ -359,6 +441,7 @@ export async function deleteDocument(id, userId) {
 
   // Soft delete: Mark document as CANCELLED and preserve records in db
   const currentData = parseJsonField(existing.data, {});
+  const actorLabel = await getActorLabel(userId);
   await prisma.document.update({
     where: { id },
     data: {
@@ -372,7 +455,7 @@ export async function deleteDocument(id, userId) {
         create: {
           status: 'CANCELLED',
           note: 'Document soft-deleted (archived)',
-          changedBy: userId,
+          changedBy: actorLabel,
         },
       },
     },
@@ -397,6 +480,7 @@ export async function duplicateDocument(id, userId) {
 
   // Generate new document number
   const newNumber = autoGenerateNumber(original.documentType, original.data);
+  const actorLabel = await getActorLabel(userId);
 
   const duplicate = await prisma.document.create({
     data: {
@@ -411,7 +495,7 @@ export async function duplicateDocument(id, userId) {
         create: {
           status: 'DRAFT',
           note: `Duplicated from ${original.documentNumber}`,
-          changedBy: userId,
+          changedBy: actorLabel,
         },
       },
       ...(original.packages.length > 0 && {
@@ -451,6 +535,7 @@ export async function updateDocumentStatus(id, userId, { status, note }) {
     );
   }
 
+  const actorLabel = await getActorLabel(userId);
   const document = await prisma.document.update({
     where: { id },
     data: {
@@ -458,8 +543,8 @@ export async function updateDocumentStatus(id, userId, { status, note }) {
       statusHistory: {
         create: {
           status,
-          note,
-          changedBy: userId,
+          note: note || `Status changed from ${existing.status} to ${status}`,
+          changedBy: actorLabel,
         },
       },
     },
@@ -479,7 +564,11 @@ export async function updateDocumentStatus(id, userId, { status, note }) {
 export async function getDocumentHistory(id, userId) {
   const document = await prisma.document.findFirst({
     where: { id, createdById: userId },
-    select: { id: true },
+    select: {
+      id: true,
+      createdById: true,
+      createdBy: { select: { name: true, username: true, email: true } },
+    },
   });
 
   if (!document) {
@@ -491,5 +580,18 @@ export async function getDocumentHistory(id, userId) {
     orderBy: { changedAt: 'desc' },
   });
 
-  return history;
+  const ownerName =
+    document.createdBy?.name ||
+    document.createdBy?.username ||
+    document.createdBy?.email ||
+    'Operator';
+
+  // Map legacy raw userId entries to the readable operator name
+  return history.map((entry) => ({
+    ...entry,
+    changedBy:
+      !entry.changedBy || entry.changedBy === document.createdById
+        ? ownerName
+        : entry.changedBy,
+  }));
 }

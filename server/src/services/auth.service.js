@@ -76,7 +76,15 @@ export async function registerUser({ email, password, name, company }) {
   const passwordHash = await hashPassword(password);
 
   const user = await prisma.user.create({
-    data: { email, passwordHash, name, company },
+    data: {
+      email,
+      passwordHash,
+      name,
+      company,
+      allowedServices: [],
+      subscriptionPlan: 'NO_ACTIVE_PLAN',
+      subscriptionStatus: 'PENDING',
+    },
     select: {
       id: true,
       email: true,
@@ -88,6 +96,7 @@ export async function registerUser({ email, password, name, company }) {
       allowedServices: true,
       licenseKey: true,
       subscriptionPlan: true,
+      subscriptionStatus: true,
       subscriptionExpiresAt: true,
       createdAt: true,
     },

@@ -270,3 +270,22 @@ model AppConfig {
 
   @@index([key])
 }
+
+// ─── DPDP ACT 2023 CONSENT AUDIT LOGS ────────────────
+
+model ConsentLog {
+  id             String   @id @default(cuid())
+  ticketId       String   @unique
+  userId         String?
+  consentVersion String
+  purposes       Json
+  reason         String   @default("INITIAL_ACCEPTANCE")
+  ipAddress      String?
+  platform       String?
+  userAgent      String?
+  acceptedAt     DateTime @default(now())
+
+  @@index([userId])
+  @@index([consentVersion])
+  @@index([acceptedAt])
+}
