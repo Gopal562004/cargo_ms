@@ -31,7 +31,15 @@ interface UpdateState {
 }
 
 const APP_VERSION = String(Constants.expoConfig?.version || '1.0.0');
-const APP_VERSION_CODE = Number(Constants.expoConfig?.android?.versionCode || 6);
+const NATIVE_BUILD_CODE = Number(Constants.nativeBuildVersion || 0);
+const CONFIG_VERSION_CODE = Number(Constants.expoConfig?.android?.versionCode || 6);
+const APP_VERSION_CODE =
+  Platform.OS === 'android' && NATIVE_BUILD_CODE > 0
+    ? Math.max(NATIVE_BUILD_CODE, CONFIG_VERSION_CODE)
+    : CONFIG_VERSION_CODE;
+
+const isPrivateExpoDashboardUrl = (url?: string) =>
+  Boolean(url && /^https?:\/\/(www\.)?expo\.dev\/accounts\//i.test(url));
 
 export const useUpdateStore = create<UpdateState>((set, get) => ({
   currentVersion: APP_VERSION,
@@ -72,7 +80,9 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
         return false;
       }
       const remote: RemoteBuildInfo = await resp.json();
-      const hasNewBuild = Number(remote?.versionCode || 0) > APP_VERSION_CODE;
+      const hasPublicApk = Boolean(remote?.apkUrl && !isPrivateExpoDashboardUrl(remote.apkUrl));
+      const hasNewBuild =
+        hasPublicApk && Number(remote?.versionCode || 0) > APP_VERSION_CODE;
 
       set({
         remoteBuild: remote,
