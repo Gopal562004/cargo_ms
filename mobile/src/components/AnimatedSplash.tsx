@@ -10,7 +10,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { DARK_COLORS, RADII } from '../theme/colors';
+import { useThemeStore } from '../store/themeStore';
+import { RADII } from '../theme/colors';
 import { FONTS } from '../theme/typography';
 
 const LOGO_IMAGE = require('../../assets/icon.png');
@@ -38,7 +39,7 @@ export function AnimatedSplash({
   ready?: boolean;
   onFinish: () => void;
 }) {
-  const colors = DARK_COLORS;
+  const { colors } = useThemeStore();
 
   const logoScale = useRef(new Animated.Value(1)).current;
   const logoOpacity = useRef(new Animated.Value(1)).current;
