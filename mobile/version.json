@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "versionCode": 8,
-  "title": "CargoHub Update Available (Build 8)",
-  "message": "A new Android APK build of CargoHub (Build 8) is ready to download and install directly inside the app. All your data, offline queue, PIN & settings remain 100% intact.",
-  "apkUrl": "https://expo.dev/artifacts/eas/jYwAjxC_0_9lnumunohiq9LDP07BtPRRzY48P2TGWdU.apk",
+  "versionCode": 9,
+  "title": "CargoHub Update Available (Build 9)",
+  "message": "A new Android APK build of CargoHub (Build 9) is ready with a theme-aware native splash screen, clean CargoHub icon, and seamless startup animation. All your data stays 100% intact.",
+  "apkUrl": "https://expo.dev/artifacts/eas/c0Jq2_VhSuoFR3itdEl7BksOg851G4PjkVRCvpI_PlU.apk",
   "highlights": [
-    "Direct in-app APK updater with live progress bar (no browser needed)",
-    "India HSN/SAC search, Port/Airport codes, Tally XML & GSTR-1 export",
-    "WhatsApp share, calendar date picker & DPDP Act 2023 consent"
+    "Theme-aware native splash screen (Light & Dark modes)",
+    "Removed default Expo blueprint icon layers",
+    "Seamless zero-blink animated startup logo"
   ]
 }
