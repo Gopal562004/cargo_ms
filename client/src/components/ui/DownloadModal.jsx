@@ -22,7 +22,7 @@ const GITHUB_REPO = 'Gopal562004/cargo_ms';
 const DEFAULT_VERSION = '1.0.10';
 const GITHUB_RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases`;
 const DEFAULT_MOBILE_APK_URL =
-  'https://expo.dev/artifacts/eas/NbGZL17a4v9hbqvB01wEuG19PuI3Gqgu1bOT8K_Yvzw.apk';
+  'https://expo.dev/artifacts/eas/jYwAjxC_0_9lnumunohiq9LDP07BtPRRzY48P2TGWdU.apk';
 
 export default function DownloadModal({ isOpen, onClose }) {
   const { theme } = useThemeStore();
