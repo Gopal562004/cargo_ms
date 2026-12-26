@@ -41,8 +41,8 @@ export function AnimatedSplash({
 }) {
   const { colors } = useThemeStore();
 
-  const logoScale = useRef(new Animated.Value(0.72)).current;
-  const logoOpacity = useRef(new Animated.Value(0)).current;
+  const logoScale = useRef(new Animated.Value(1)).current;
+  const logoOpacity = useRef(new Animated.Value(1)).current;
   const logoTilt = useRef(new Animated.Value(0)).current;
   const tapScale = useRef(new Animated.Value(1)).current;
   const ringScale = useRef(new Animated.Value(0.85)).current;
@@ -183,31 +183,17 @@ export function AnimatedSplash({
     );
 
     Animated.sequence([
-      Animated.parallel([
-        Animated.timing(logoOpacity, {
-          toValue: 1,
-          duration: 240,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
-        Animated.spring(logoScale, {
-          toValue: 1,
-          friction: 6,
-          tension: 85,
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
-        Animated.timing(logoTilt, {
-          toValue: 1,
-          duration: 420,
-          easing: Easing.out(Easing.back(1.6)),
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
-      ]),
+      Animated.timing(logoTilt, {
+        toValue: 1,
+        duration: 280,
+        easing: Easing.out(Easing.back(1.4)),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
       Animated.parallel([
         orbitPop,
         Animated.timing(textOpacity, {
           toValue: 1,
-          duration: 240,
+          duration: 220,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
