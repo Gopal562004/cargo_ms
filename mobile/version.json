@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "versionCode": 6,
+  "versionCode": 7,
   "title": "CargoHub Update Available",
-  "message": "A new Android APK build of CargoHub is ready to download and install. All your data, offline queue, PIN & settings remain 100% intact.",
-  "apkUrl": "https://expo.dev/artifacts/eas/dWFcksz31ys8OTQ5FaSZA3OCppHDHgI2uXKWLojZ82Y.apk",
+  "message": "A new Android APK build of CargoHub is ready to install with direct in-app updates enabled. All your data, offline queue, PIN & settings remain 100% intact.",
+  "apkUrl": "https://expo.dev/artifacts/eas/NbGZL17a4v9hbqvB01wEuG19PuI3Gqgu1bOT8K_Yvzw.apk",
   "highlights": [
-    "Hardware Fingerprint & 4-digit PIN lock for Administration",
-    "Dark mode document sheets & interactive splash logo",
-    "Home update banner, tabbed Settings & long-pull refresh"
+    "Direct in-app APK updater with live progress bar (no browser needed)",
+    "India HSN/SAC search, Port/Airport codes, Tally XML & GSTR-1 export",
+    "WhatsApp share, calendar date picker & DPDP Act 2023 consent"
   ]
 }

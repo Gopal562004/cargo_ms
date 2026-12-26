@@ -24,8 +24,10 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": ["REQUEST_INSTALL_PACKAGES"],
-      "versionCode": 6
+      "permissions": [
+        "REQUEST_INSTALL_PACKAGES"
+      ],
+      "versionCode": 7
     },
     "web": {
       "favicon": "./assets/favicon.png"
