@@ -3,7 +3,7 @@
   "versionCode": 6,
   "title": "CargoHub Update Available",
   "message": "A new Android APK build of CargoHub is ready to download and install. All your data, offline queue, PIN & settings remain 100% intact.",
-  "apkUrl": "https://expo.dev/accounts/gopalgawas_5/projects/cargoms-mobile/builds/6fcb7f73-3f06-4685-a9e9-c232bae5cfb4",
+  "apkUrl": "https://expo.dev/artifacts/eas/dWFcksz31ys8OTQ5FaSZA3OCppHDHgI2uXKWLojZ82Y.apk",
   "highlights": [
     "Hardware Fingerprint & 4-digit PIN lock for Administration",
     "Dark mode document sheets & interactive splash logo",

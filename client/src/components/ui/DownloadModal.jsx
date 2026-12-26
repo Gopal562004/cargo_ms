@@ -21,14 +21,18 @@ import BrandLogo from './BrandLogo';
 const GITHUB_REPO = 'Gopal562004/cargo_ms';
 const DEFAULT_VERSION = '1.0.10';
 const GITHUB_RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases`;
-const MOBILE_VERSION_JSON = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/mobile/version.json`;
+const DEFAULT_MOBILE_APK_URL =
+  'https://expo.dev/artifacts/eas/dWFcksz31ys8OTQ5FaSZA3OCppHDHgI2uXKWLojZ82Y.apk';
 
 export default function DownloadModal({ isOpen, onClose }) {
   const { theme } = useThemeStore();
   const isDark = theme !== 'light';
 
   const [appVersion, setAppVersion] = useState(DEFAULT_VERSION);
-  const [mobileInfo, setMobileInfo] = useState({ version: '1.0.0', apkUrl: '' });
+  const [mobileInfo, setMobileInfo] = useState({
+    version: '1.0.0',
+    apkUrl: DEFAULT_MOBILE_APK_URL,
+  });
   const [activeTab, setActiveTab] = useState('windows');
   const [downloadingFile, setDownloadingFile] = useState(null);
   const [downloadNotice, setDownloadNotice] = useState(null);
@@ -46,15 +50,19 @@ export default function DownloadModal({ isOpen, onClose }) {
       })
       .catch(() => {});
 
-    fetch(`${MOBILE_VERSION_JSON}?t=${Date.now()}`, {
+    fetch(`https://raw.githubusercontent.com/${GITHUB_REPO}/main/mobile/version.json?t=${Date.now()}`, {
       signal: AbortSignal.timeout(4000),
     })
       .then((res) => res.json())
       .then((data) => {
         if (data?.version) {
+          const validApk =
+            data.apkUrl && !/^https?:\/\/(www\.)?expo\.dev\/accounts\//i.test(data.apkUrl)
+              ? data.apkUrl
+              : DEFAULT_MOBILE_APK_URL;
           setMobileInfo({
             version: data.version,
-            apkUrl: data.apkUrl || '',
+            apkUrl: validApk,
           });
         }
       })
@@ -497,27 +505,16 @@ export default function DownloadModal({ isOpen, onClose }) {
                     </div>
                   </div>
 
-                  {mobileInfo.apkUrl && !/^https?:\/\/(www\.)?expo\.dev\/accounts\//i.test(mobileInfo.apkUrl) ? (
-                    <a
-                      href={mobileInfo.apkUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full py-2 px-3 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
-                    >
-                      <Download size={13} />
-                      <span>Download Android APK</span>
-                    </a>
-                  ) : (
-                    <a
-                      href={GITHUB_RELEASES_PAGE}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full py-2 px-3 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
-                    >
-                      <Download size={13} />
-                      <span>Get Latest APK Release</span>
-                    </a>
-                  )}
+                  <a
+                    href={mobileInfo.apkUrl || DEFAULT_MOBILE_APK_URL}
+                    download={`CargoHub-v${mobileInfo.version}.apk`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2 px-3 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  >
+                    <Download size={13} />
+                    <span>Download Android APK</span>
+                  </a>
                 </div>
 
                 {/* iOS Card */}
