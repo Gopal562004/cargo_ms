@@ -6,6 +6,7 @@ import {
   Monitor,
   Apple,
   Terminal,
+  Smartphone,
   HardDrive,
   WifiOff,
   ShieldCheck,
@@ -20,12 +21,14 @@ import BrandLogo from './BrandLogo';
 const GITHUB_REPO = 'Gopal562004/cargo_ms';
 const DEFAULT_VERSION = '1.0.10';
 const GITHUB_RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases`;
+const MOBILE_VERSION_JSON = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/mobile/version.json`;
 
 export default function DownloadModal({ isOpen, onClose }) {
   const { theme } = useThemeStore();
   const isDark = theme !== 'light';
 
   const [appVersion, setAppVersion] = useState(DEFAULT_VERSION);
+  const [mobileInfo, setMobileInfo] = useState({ version: '1.0.0', apkUrl: '' });
   const [activeTab, setActiveTab] = useState('windows');
   const [downloadingFile, setDownloadingFile] = useState(null);
   const [downloadNotice, setDownloadNotice] = useState(null);
@@ -39,6 +42,20 @@ export default function DownloadModal({ isOpen, onClose }) {
         if (data?.tag_name) {
           const v = data.tag_name.replace(/^v/, '');
           if (v) setAppVersion(v);
+        }
+      })
+      .catch(() => {});
+
+    fetch(`${MOBILE_VERSION_JSON}?t=${Date.now()}`, {
+      signal: AbortSignal.timeout(4000),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.version) {
+          setMobileInfo({
+            version: data.version,
+            apkUrl: data.apkUrl || '',
+          });
         }
       })
       .catch(() => {});
@@ -123,7 +140,7 @@ export default function DownloadModal({ isOpen, onClose }) {
             <BrandLogo size="md" showText={false} />
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base tracking-tight">Download CargoMS Desktop</h3>
+                <h3 className="font-bold text-base tracking-tight">Download CargoHub Apps</h3>
                 <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-mono font-bold bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
                   {releaseTag}
                 </span>
@@ -188,7 +205,7 @@ export default function DownloadModal({ isOpen, onClose }) {
         {/* OS Platform Tabs & Content — Crisp Rectangular Structure */}
         <div className="p-5 space-y-5 overflow-y-auto">
           {/* OS Switcher */}
-          <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-950 border border-slate-800 rounded-sm text-xs font-mono">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-slate-950 border border-slate-800 rounded-sm text-xs font-mono">
             <button
               type="button"
               onClick={() => setActiveTab('windows')}
@@ -226,6 +243,19 @@ export default function DownloadModal({ isOpen, onClose }) {
             >
               <Terminal size={14} />
               <span>Linux</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('mobile')}
+              className={`py-1.5 px-3 rounded-sm flex items-center justify-center gap-2 font-medium transition-all cursor-pointer ${
+                activeTab === 'mobile'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Smartphone size={14} />
+              <span>Android / iOS</span>
             </button>
           </div>
 
@@ -435,6 +465,92 @@ export default function DownloadModal({ isOpen, onClose }) {
                     <Download size={13} />
                     <span>Download .deb Package</span>
                   </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Mobile (Android / iOS) Download Options */}
+          {activeTab === 'mobile' && (
+            <div className="space-y-4 animate-fade-in">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Android APK Card */}
+                <div
+                  className={`p-4 rounded-sm border flex flex-col justify-between space-y-3 ${
+                    isDark
+                      ? 'bg-slate-900/60 border-slate-800 hover:border-emerald-500/50'
+                      : 'bg-slate-50 border-slate-200'
+                  }`}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-sm">Android App (.apk)</span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
+                        v{mobileInfo.version}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Native Android app with live portal sync, home-screen widgets, biometric/PIN lock, and automatic background OTA updates.
+                    </p>
+                    <div className="text-[11px] font-mono text-slate-500">
+                      Android 9+ · Direct Install (No Play Store needed)
+                    </div>
+                  </div>
+
+                  {mobileInfo.apkUrl && !/^https?:\/\/(www\.)?expo\.dev\/accounts\//i.test(mobileInfo.apkUrl) ? (
+                    <a
+                      href={mobileInfo.apkUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-2 px-3 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    >
+                      <Download size={13} />
+                      <span>Download Android APK</span>
+                    </a>
+                  ) : (
+                    <a
+                      href={GITHUB_RELEASES_PAGE}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-2 px-3 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    >
+                      <Download size={13} />
+                      <span>Get Latest APK Release</span>
+                    </a>
+                  )}
+                </div>
+
+                {/* iOS Card */}
+                <div
+                  className={`p-4 rounded-sm border flex flex-col justify-between space-y-3 ${
+                    isDark
+                      ? 'bg-slate-900/60 border-slate-800 hover:border-indigo-500/50'
+                      : 'bg-slate-50 border-slate-200'
+                  }`}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-sm">iPhone / iPad (iOS)</span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-xs bg-amber-500/10 text-amber-400 border border-amber-500/20 font-semibold">
+                        WEB APP NOW
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Open CargoHub in <span className="font-semibold text-slate-200">Safari</span>, tap{' '}
+                      <span className="font-semibold text-slate-200">Share → Add to Home Screen</span> for full-screen mobile app access. Native App Store build coming soon.
+                    </p>
+                    <div className="text-[11px] font-mono text-slate-500">
+                      iOS 15+ · Instant Sync with Web & Desktop
+                    </div>
+                  </div>
+
+                  <a
+                    href="mailto:gopalgawas2004@gmail.com?subject=CargoHub%20iOS%20App%20Access"
+                    className="w-full py-2 px-3 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 font-mono text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  >
+                    <Smartphone size={13} />
+                    <span>Request iOS TestFlight</span>
+                  </a>
                 </div>
               </div>
             </div>
