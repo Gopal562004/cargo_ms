@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useThemeStore } from '../../store/themeStore';
@@ -34,6 +34,7 @@ import {
 import { RADII } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import { DocumentListSkeleton } from '../../components/Skeleton';
+import { AppBackdrop } from '../../components/AppBackdrop';
 
 const CATEGORY_TABS: Array<{ id: 'ALL' | DocumentCategory; label: string }> = [
   { id: 'ALL', label: 'All' },
@@ -66,6 +67,8 @@ export function DocumentsScreen({ navigation, route }: any) {
   const { colors } = useThemeStore();
   const { user } = useAuthStore();
   const { syncAllPortals, lastSyncedAt } = useSyncStore();
+  const insets = useSafeAreaInsets();
+  const [headerBandHeight, setHeaderBandHeight] = useState(196);
 
   const visibleTabs = CATEGORY_TABS.filter((t) => {
     if (t.id === 'ALL') return true;
@@ -199,7 +202,14 @@ export function DocumentsScreen({ navigation, route }: any) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
-      <View style={styles.header}>
+      <AppBackdrop variant="documents" bandHeight={headerBandHeight} />
+      <View
+        onLayout={(e) => {
+          const h = Math.round(e.nativeEvent.layout.height + insets.top);
+          if (h > 80 && Math.abs(h - headerBandHeight) > 1) setHeaderBandHeight(h);
+        }}
+      >
+        <View style={styles.header}>
         <View>
           <Text style={[styles.title, { color: colors.text }]}>All Documents</Text>
           <Text style={[styles.sub, { color: colors.textMuted }]}>
@@ -430,6 +440,7 @@ export function DocumentsScreen({ navigation, route }: any) {
             </TouchableOpacity>
           </View>
         ) : null}
+      </View>
       </View>
 
       <FlatList
@@ -680,7 +691,7 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: 8,
   },
-  list: { paddingHorizontal: 16, paddingBottom: 116 },
+  list: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 116 },
   docCard: { marginBottom: 8, padding: 12 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   docIcon: { width: 36, height: 36, borderRadius: RADII.sm, alignItems: 'center', justifyContent: 'center' },

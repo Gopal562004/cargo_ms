@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useUpdateStore } from '../../store/updateStore';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../../store/themeStore';
@@ -20,6 +20,8 @@ import { useAuthStore } from '../../store/authStore';
 import { useSyncStore } from '../../store/syncStore';
 import { usePrivacyStore } from '../../store/privacyStore';
 import { useSecurityStore } from '../../store/securityStore';
+import { useConsentStore } from '../../store/consentStore';
+import { APP_FEATURES_GUIDE, SUPPORT_EMAIL } from '../../constants/policy';
 import { maskEmail, maskLicenseKey } from '../../utils/masking';
 import { STORAGE_KEYS } from '../../services/api';
 import { formatShortDate } from '../../constants/cargo';
@@ -29,6 +31,7 @@ import { ConfirmModal } from '../../components/ConfirmModal';
 import { AdminLockModal } from '../../components/AdminLockModal';
 import { AppUpdateModal } from '../../components/AppUpdateModal';
 import { FadeInView } from '../../components/FadeInView';
+import { AppBackdrop } from '../../components/AppBackdrop';
 import { RADII } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 
@@ -47,6 +50,8 @@ const SETTINGS_TABS: Array<{
 
 export function SettingsScreen({ navigation }: any) {
   const { colors, mode, toggleTheme } = useThemeStore();
+  const insets = useSafeAreaInsets();
+  const [headerBandHeight, setHeaderBandHeight] = useState(132);
   const { user, logout, updateProfile, syncWithCloud } = useAuthStore();
   const { maskEnabled, toggleMask } = usePrivacyStore();
   const {
@@ -79,6 +84,8 @@ export function SettingsScreen({ navigation }: any) {
     installUpdate,
     setModalVisible: setUpdateModalOpen,
   } = useUpdateStore();
+  const { receipt: consentReceipt, policy: consentPolicy, setReviewOpen: setConsentReviewOpen } =
+    useConsentStore();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('ACCOUNT');
   const [pinModalOpen, setPinModalOpen] = useState(false);
@@ -247,8 +254,15 @@ export function SettingsScreen({ navigation }: any) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
+      <AppBackdrop variant="settings" bandHeight={headerBandHeight} />
       {/* Fixed Header + Paged Tabs */}
-      <View style={[styles.fixedHeader, { borderBottomColor: colors.border }]}>
+      <View
+        style={[styles.fixedHeader, { borderBottomColor: colors.border }]}
+        onLayout={(e) => {
+          const h = Math.round(e.nativeEvent.layout.height + insets.top);
+          if (h > 60 && Math.abs(h - headerBandHeight) > 1) setHeaderBandHeight(h);
+        }}
+      >
         <ResponsiveContainer>
           <View style={styles.topHeader}>
             <Text style={[styles.pageTitle, { color: colors.text }]}>Settings</Text>
@@ -601,6 +615,7 @@ export function SettingsScreen({ navigation }: any) {
             ) : null}
 
             {activeTab === 'SECURITY' ? (
+              <>
               <Card style={styles.section}>
                 <View style={styles.headLeft}>
                   <Ionicons name="shield-checkmark-outline" size={16} color={colors.primaryText} />
@@ -696,6 +711,36 @@ export function SettingsScreen({ navigation }: any) {
                   </Text>
                 </View>
               </Card>
+
+              <Card style={styles.section}>
+                <View style={styles.sectionHead}>
+                  <View style={[styles.headLeft, { marginBottom: 0 }]}>
+                    <Ionicons name="document-lock-outline" size={16} color={colors.primaryText} />
+                    <Text style={[styles.cardTitle, { color: colors.text }]}>
+                      DPDP Act 2023 Consent
+                    </Text>
+                  </View>
+                  <Badge
+                    label={consentReceipt ? `v${consentReceipt.consentVersion}` : 'Pending'}
+                    tone={consentReceipt ? 'success' : 'warning'}
+                  />
+                </View>
+
+                <Text style={{ color: colors.textMuted, fontFamily: FONTS.regular, fontSize: 11.5, lineHeight: 16, marginBottom: 10 }}>
+                  {consentReceipt
+                    ? `Ticket: ${consentReceipt.ticketId}\nAccepted: ${new Date(consentReceipt.acceptedAt).toLocaleString()}${consentReceipt.ipAddress ? ` · IP: ${consentReceipt.ipAddress}` : ''}`
+                    : `Active policy version ${consentPolicy.version} requires confirmation.`}
+                </Text>
+
+                <Button
+                  title="Review Consent Notice"
+                  icon="shield-checkmark-outline"
+                  variant="secondary"
+                  compact
+                  onPress={() => setConsentReviewOpen(true)}
+                />
+              </Card>
+              </>
             ) : null}
 
             {activeTab === 'ABOUT' ? (
@@ -787,22 +832,60 @@ export function SettingsScreen({ navigation }: any) {
                   <TouchableOpacity
                     style={styles.prefRowBtn}
                     onPress={() =>
-                      Linking.openURL('mailto:gopalgawas2004@gmail.com?subject=CargoHub%20Support')
+                      Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=CargoHub%20Support`)
                     }
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <Ionicons name="mail-outline" size={18} color={colors.primaryText} />
                       <View>
                         <Text style={{ color: colors.text, fontFamily: FONTS.semibold, fontSize: 13 }}>
-                          Contact Developer / Support
+                          Contact for Plans & Support
                         </Text>
                         <Text style={{ color: colors.primaryText, fontFamily: FONTS.medium, fontSize: 11.5 }}>
-                          gopalgawas2004@gmail.com
+                          {SUPPORT_EMAIL}
                         </Text>
                       </View>
                     </View>
                     <Ionicons name="open-outline" size={15} color={colors.textMuted} />
                   </TouchableOpacity>
+                </Card>
+
+                <Card style={styles.section}>
+                  <View style={styles.headLeft}>
+                    <Ionicons name="layers-outline" size={16} color={colors.primaryText} />
+                    <Text style={[styles.cardTitle, { color: colors.text }]}>
+                      Features & Module Guide
+                    </Text>
+                  </View>
+
+                  {APP_FEATURES_GUIDE.map((feat, idx) => (
+                    <View
+                      key={feat.title}
+                      style={[
+                        styles.prefRow,
+                        {
+                          borderBottomColor: colors.border,
+                          borderBottomWidth: idx === APP_FEATURES_GUIDE.length - 1 ? 0 : 1,
+                          alignItems: 'flex-start',
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={feat.icon}
+                        size={17}
+                        color={colors.primaryText}
+                        style={{ marginTop: 2, marginRight: 10 }}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: colors.text, fontFamily: FONTS.bold, fontSize: 12.5 }}>
+                          {feat.title}
+                        </Text>
+                        <Text style={{ color: colors.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15.5, marginTop: 1 }}>
+                          {feat.description}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
                 </Card>
               </>
             ) : null}

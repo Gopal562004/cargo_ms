@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useThemeStore } from '../../store/themeStore';
@@ -41,6 +41,7 @@ import {
 } from '../../components/ui';
 import { DashboardAnalytics } from '../../components/DashboardAnalytics';
 import { BrandLogo } from '../../components/BrandLogo';
+import { AppBackdrop } from '../../components/AppBackdrop';
 import { FadeInView } from '../../components/FadeInView';
 import { DashboardSkeleton } from '../../components/Skeleton';
 import { RADII } from '../../theme/colors';
@@ -48,6 +49,8 @@ import { FONTS } from '../../theme/typography';
 
 export function DashboardScreen({ navigation }: any) {
   const { colors } = useThemeStore();
+  const insets = useSafeAreaInsets();
+  const [headerBandHeight, setHeaderBandHeight] = useState(210);
   const { user } = useAuthStore();
   const { syncAllPortals, lastSyncedAt } = useSyncStore();
   const { maskEnabled, toggleMask } = usePrivacyStore();
@@ -150,8 +153,15 @@ export function DashboardScreen({ navigation }: any) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
+      <AppBackdrop variant="dashboard" bandHeight={headerBandHeight} />
       {/* Fixed Header + Multi-Portal Sync Card (NEVER moves on pull-to-refresh) */}
-      <View style={styles.fixedTop}>
+      <View
+        style={styles.fixedTop}
+        onLayout={(e) => {
+          const h = Math.round(e.nativeEvent.layout.height + insets.top);
+          if (h > 80 && Math.abs(h - headerBandHeight) > 1) setHeaderBandHeight(h);
+        }}
+      >
         <ResponsiveContainer>
           <View style={styles.topBrandBar}>
             <View style={{ flex: 1, marginRight: 12 }}>

@@ -9,6 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../store/themeStore';
 import { useSyncStore } from '../store/syncStore';
+import { useAuthStore } from '../store/authStore';
 import { FONTS } from '../theme/typography';
 import { RADII } from '../theme/colors';
 
@@ -55,6 +56,9 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
 function WebRubberBandInner({ children }: { children: React.ReactNode }) {
   const { colors } = useThemeStore();
   const { syncAllPortals } = useSyncStore();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isAuthRef = useRef(isAuthenticated);
+  isAuthRef.current = isAuthenticated;
 
   const pullAnim = useRef(new Animated.Value(0)).current;
   const [pullState, setPullState] = useState<'idle' | 'pulling' | 'ready' | 'refreshing'>('idle');
@@ -162,12 +166,14 @@ function WebRubberBandInner({ children }: { children: React.ReactNode }) {
         scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
 
       if (rawDy > 0 && atTop) {
-        updateIndicatorAnchor(scroller);
         const damped = Math.min(MAX_PULL, rawDy * 0.34);
         pullDistRef.current = damped;
         applyScrollerOffset(scroller, damped, false);
-        pullAnim.setValue(damped);
-        setStatus(damped >= PULL_THRESHOLD ? 'ready' : damped > 18 ? 'pulling' : 'idle');
+        if (isAuthRef.current) {
+          updateIndicatorAnchor(scroller);
+          pullAnim.setValue(damped);
+          setStatus(damped >= PULL_THRESHOLD ? 'ready' : damped > 18 ? 'pulling' : 'idle');
+        }
       } else if (rawDy < 0 && atBottom) {
         const damped = Math.max(-44, rawDy * 0.24);
         pullDistRef.current = damped;
@@ -178,7 +184,7 @@ function WebRubberBandInner({ children }: { children: React.ReactNode }) {
     const handleEnd = () => {
       if (!dragging) return;
       dragging = false;
-      if (pullDistRef.current >= PULL_THRESHOLD && !syncingRef.current) {
+      if (isAuthRef.current && pullDistRef.current >= PULL_THRESHOLD && !syncingRef.current) {
         triggerRefresh();
       } else if (pullDistRef.current !== 0 && !syncingRef.current) {
         springBack();
@@ -219,13 +225,13 @@ function WebRubberBandInner({ children }: { children: React.ReactNode }) {
         const next = Math.max(-40, Math.min(MAX_PULL * 0.9, pullDistRef.current + step));
         pullDistRef.current = next;
         applyScrollerOffset(scroller, next, false);
-        if (next > 0) {
+        if (next > 0 && isAuthRef.current) {
           pullAnim.setValue(next);
           setStatus(next >= WHEEL_MIN_TRIGGER ? 'ready' : next > 22 ? 'pulling' : 'idle');
         }
         if (wheelResetTimer.current) clearTimeout(wheelResetTimer.current);
         wheelResetTimer.current = setTimeout(() => {
-          if (pullDistRef.current >= WHEEL_MIN_TRIGGER && !syncingRef.current) {
+          if (isAuthRef.current && pullDistRef.current >= WHEEL_MIN_TRIGGER && !syncingRef.current) {
             triggerRefresh();
           } else {
             springBack();

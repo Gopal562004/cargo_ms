@@ -883,11 +883,9 @@ export function MasterUsersScreen({ navigation }: any) {
         transparent
         onRequestClose={() => setSelectedUser(null)}
       >
-        <Pressable style={styles.backdrop} onPress={() => setSelectedUser(null)}>
-          <Pressable
-            style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.borderStrong }]}
-            onPress={(e) => e.stopPropagation()}
-          >
+        <View style={styles.backdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setSelectedUser(null)} />
+          <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.borderStrong }]}>
             {selectedUser ? (() => {
               const liveUser = users.find((u) => u.id === selectedUser.id) || selectedUser;
               const expired = isExpired(liveUser);
@@ -916,7 +914,15 @@ export function MasterUsersScreen({ navigation }: any) {
                     </TouchableOpacity>
                   </View>
 
-                  <ScrollView style={{ maxHeight: 460 }} bounces alwaysBounceVertical overScrollMode="always">
+                  <ScrollView
+                    style={styles.modalScroll}
+                    contentContainerStyle={styles.modalScrollContent}
+                    nestedScrollEnabled
+                    showsVerticalScrollIndicator
+                    keyboardShouldPersistTaps="handled"
+                    bounces
+                    overScrollMode="always"
+                  >
                     {/* Summary Badges */}
                     <View style={[styles.chipWrap, { marginBottom: 12 }]}>
                       <Badge label={liveUser.role} tone={liveUser.role === 'ADMIN' ? 'purple' : 'primary'} />
@@ -1056,24 +1062,30 @@ export function MasterUsersScreen({ navigation }: any) {
                 </>
               );
             })() : null}
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
 
       {/* Custom Create User Modal */}
       <Modal visible={createOpen} animationType="fade" transparent onRequestClose={() => setCreateOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setCreateOpen(false)}>
-          <Pressable
-            style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.borderStrong }]}
-            onPress={(e) => e.stopPropagation()}
-          >
+        <View style={styles.backdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setCreateOpen(false)} />
+          <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.borderStrong }]}>
             <View style={styles.sheetHead}>
               <Text style={[styles.sheetTitle, { color: colors.text }]}>Create Portal User</Text>
               <TouchableOpacity onPress={() => setCreateOpen(false)}>
                 <Ionicons name="close" size={22} color={colors.textMuted} />
               </TouchableOpacity>
             </View>
-            <ScrollView style={{ maxHeight: 470 }} bounces alwaysBounceVertical overScrollMode="always">
+            <ScrollView
+              style={styles.modalScroll}
+              contentContainerStyle={styles.modalScrollContent}
+              nestedScrollEnabled
+              showsVerticalScrollIndicator
+              keyboardShouldPersistTaps="handled"
+              bounces
+              overScrollMode="always"
+            >
               <Input label="Full Name *" value={name} onChangeText={setName} />
               <Input label="Email *" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
               <Input label="Username (optional)" autoCapitalize="none" value={username} onChangeText={setUsername} />
@@ -1180,24 +1192,30 @@ export function MasterUsersScreen({ navigation }: any) {
                 style={{ marginTop: 14 }}
               />
             </ScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
 
       {/* Custom Edit User Modal */}
       <Modal visible={Boolean(editTarget)} animationType="fade" transparent onRequestClose={() => setEditTarget(null)}>
-        <Pressable style={styles.backdrop} onPress={() => setEditTarget(null)}>
-          <Pressable
-            style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.borderStrong }]}
-            onPress={(e) => e.stopPropagation()}
-          >
+        <View style={styles.backdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setEditTarget(null)} />
+          <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.borderStrong }]}>
             <View style={styles.sheetHead}>
               <Text style={[styles.sheetTitle, { color: colors.text }]}>Edit User</Text>
               <TouchableOpacity onPress={() => setEditTarget(null)}>
                 <Ionicons name="close" size={22} color={colors.textMuted} />
               </TouchableOpacity>
             </View>
-            <ScrollView style={{ maxHeight: 470 }} bounces alwaysBounceVertical overScrollMode="always">
+            <ScrollView
+              style={styles.modalScroll}
+              contentContainerStyle={styles.modalScrollContent}
+              nestedScrollEnabled
+              showsVerticalScrollIndicator
+              keyboardShouldPersistTaps="handled"
+              bounces
+              overScrollMode="always"
+            >
               <Input label="Full Name *" value={editName} onChangeText={setEditName} />
               <Input label="Email" autoCapitalize="none" keyboardType="email-address" value={editEmail} onChangeText={setEditEmail} />
               <Input label="Username" autoCapitalize="none" value={editUsername} onChangeText={setEditUsername} />
@@ -1296,8 +1314,8 @@ export function MasterUsersScreen({ navigation }: any) {
                 style={{ marginTop: 14 }}
               />
             </ScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
 
       {/* Custom Extend Plan Modal (Replaces broken web Alert.alert) */}
@@ -1437,11 +1455,9 @@ export function MasterUsersScreen({ navigation }: any) {
 
       {/* Custom Activity Logs Modal */}
       <Modal visible={Boolean(logsTarget)} animationType="fade" transparent onRequestClose={() => setLogsTarget(null)}>
-        <Pressable style={styles.backdrop} onPress={() => setLogsTarget(null)}>
-          <Pressable
-            style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.borderStrong }]}
-            onPress={(e) => e.stopPropagation()}
-          >
+        <View style={styles.backdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setLogsTarget(null)} />
+          <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.borderStrong }]}>
             <View style={styles.sheetHead}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.sheetTitle, { color: colors.text }]}>Activity Logs</Text>
@@ -1465,7 +1481,14 @@ export function MasterUsersScreen({ navigation }: any) {
                 description="User actions will appear here once logged."
               />
             ) : (
-              <ScrollView style={{ maxHeight: 380 }} bounces alwaysBounceVertical overScrollMode="always">
+              <ScrollView
+                style={styles.modalScroll}
+                contentContainerStyle={styles.modalScrollContent}
+                nestedScrollEnabled
+                showsVerticalScrollIndicator
+                bounces
+                overScrollMode="always"
+              >
                 {logs.map((log, idx) => (
                   <View
                     key={log.id || idx}
@@ -1488,8 +1511,8 @@ export function MasterUsersScreen({ navigation }: any) {
                 ))}
               </ScrollView>
             )}
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
 
       {/* Custom Confirmation Modal */}
@@ -1700,7 +1723,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   miniActionText: { fontFamily: FONTS.bold, fontSize: 10.5 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(7, 15, 24, 0.65)', justifyContent: 'flex-end' },
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(7, 15, 24, 0.65)',
+    justifyContent: 'flex-end',
+  },
   backdropCenter: {
     flex: 1,
     backgroundColor: 'rgba(7, 15, 24, 0.65)',
@@ -1709,11 +1736,19 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   sheet: {
+    maxHeight: '88%',
     borderTopLeftRadius: RADII.sheet,
     borderTopRightRadius: RADII.sheet,
     borderWidth: 1,
-    padding: 18,
-    paddingBottom: 26,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 14,
+  },
+  modalScroll: {
+    flexShrink: 1,
+  },
+  modalScrollContent: {
+    paddingBottom: 28,
   },
   dialog: {
     width: '100%',

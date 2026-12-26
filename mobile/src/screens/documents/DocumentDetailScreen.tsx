@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   RefreshControl,
   ScrollView,
@@ -25,11 +26,13 @@ import {
   updateDocument,
   updateDocumentStatus,
 } from '../../services/documentService';
+import { getAllTemplates } from '../../services/templateService';
 import {
   DocumentCategory,
   DocumentStatus,
   InvoiceLineItem,
   StatusHistoryEntry,
+  TemplateRecord,
 } from '../../types';
 import {
   DOCUMENT_TYPES,
@@ -68,6 +71,10 @@ export function DocumentDetailScreen({ navigation, route }: any) {
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [tplPickerOpen, setTplPickerOpen] = useState(false);
+  const [tplLoading, setTplLoading] = useState(false);
+  const [templates, setTemplates] = useState<TemplateRecord[]>([]);
+  const [appliedTplName, setAppliedTplName] = useState<string>('');
   const [previousStatus, setPreviousStatus] = useState<DocumentStatus | null>(null);
   const [confirmState, setConfirmState] = useState<{
     title: string;
@@ -234,9 +241,14 @@ export function DocumentDetailScreen({ navigation, route }: any) {
         const res = await updateDocument(docId, {
           documentNumber: documentNumber.trim() || undefined,
           title: title.trim() || undefined,
-          status,
           data: mergedData,
         });
+        if (Array.isArray(res?.document?.statusHistory)) {
+          setHistory(res.document.statusHistory);
+        } else {
+          const freshHistory = await getDocumentHistory(docId).catch(() => null);
+          if (freshHistory) setHistory(freshHistory);
+        }
         await refreshPendingCount();
         // Return immediately to the Document Preview screen showing the saved changes
         setIsEditing(false);
@@ -368,6 +380,55 @@ export function DocumentDetailScreen({ navigation, route }: any) {
     } finally {
       setPdfBusy(false);
     }
+  };
+
+  const openTemplatePicker = async () => {
+    setTplPickerOpen(true);
+    setTplLoading(true);
+    try {
+      const res = await getAllTemplates();
+      setTemplates(res.templates || []);
+    } catch {
+      setTemplates([]);
+    } finally {
+      setTplLoading(false);
+    }
+  };
+
+  const applyTemplate = (tpl: TemplateRecord) => {
+    const d = tpl.data || {};
+    const comp = d.companyDetails || {};
+    const buyer = d.buyer || {};
+    const cons = d.consignee || {};
+    setFormData((prev) => ({
+      ...prev,
+      companyName: comp.companyName || d.companyName || prev.companyName || '',
+      companyAddress: comp.companyAddress || d.companyAddress || prev.companyAddress || '',
+      companyGstin: comp.companyGstin || d.companyGstin || prev.companyGstin || '',
+      bankName: comp.bankName || d.bankName || prev.bankName || '',
+      accountNumber: comp.accountNumber || d.accountNumber || prev.accountNumber || '',
+      ifscCode: comp.ifscCode || d.ifscCode || prev.ifscCode || '',
+      branchName: comp.branchName || d.branchName || prev.branchName || '',
+      buyerName: buyer.buyerName || d.buyerName || prev.buyerName || '',
+      buyerAddress: buyer.buyerAddress || d.buyerAddress || prev.buyerAddress || '',
+      buyerGstin: buyer.buyerGstin || d.buyerGstin || prev.buyerGstin || '',
+      consigneeName: cons.consigneeName || d.consigneeName || prev.consigneeName || '',
+    }));
+    if (Array.isArray(d.items) && d.items.length > 0) {
+      setItems(
+        d.items.map((it: any, idx: number) => ({
+          sn: idx + 1,
+          description: it.description || '',
+          hsnCode: it.hsnCode || '996713',
+          qty: Number(it.qty) || 1,
+          unit: it.unit || 'Pcs',
+          price: Number(it.price) || 0,
+          gstRate: Number(it.gstRate ?? 18),
+        }))
+      );
+    }
+    setAppliedTplName(tpl.name);
+    setTplPickerOpen(false);
   };
 
   const handlePrintPdf = async () => {
@@ -551,11 +612,20 @@ export function DocumentDetailScreen({ navigation, route }: any) {
                     <View key={h.id} style={[styles.histRow, { borderBottomColor: colors.border }]}>
                       <StatusPill status={h.status} />
                       <View style={{ flex: 1 }}>
-                        <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                        <Text style={{ color: colors.text, fontSize: 12, fontFamily: FONTS.semibold, lineHeight: 17 }}>
                           {h.note || 'Status updated'}
                         </Text>
-                        <Text style={{ color: colors.textMuted, fontSize: 10 }}>
-                          {h.changedBy || 'System'} • {formatShortDate(h.changedAt)}
+                        <Text style={{ color: colors.textMuted, fontSize: 10.5, fontFamily: FONTS.regular, marginTop: 2 }}>
+                          {h.changedBy || 'Operator'} •{' '}
+                          {h.changedAt
+                            ? new Date(h.changedAt).toLocaleString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })
+                            : formatShortDate(h.changedAt)}
                         </Text>
                       </View>
                     </View>
@@ -576,8 +646,43 @@ export function DocumentDetailScreen({ navigation, route }: any) {
                     {initialMode === 'create' ? 'Preview Sheet' : 'Back to Viewer'}
                   </Text>
                 </TouchableOpacity>
-                <Badge label={initialMode === 'create' ? 'New' : 'Editing'} tone="primary" />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  {isTaxInvoice ? (
+                    <TouchableOpacity
+                      onPress={openTemplatePicker}
+                      activeOpacity={0.78}
+                      style={[
+                        styles.useTplBtn,
+                        { backgroundColor: colors.primary, borderColor: colors.primary },
+                      ]}
+                    >
+                      <Ionicons name="bookmarks-outline" size={12} color={colors.primaryFg} />
+                      <Text style={[styles.useTplBtnText, { color: colors.primaryFg }]}>
+                        {appliedTplName ? 'Change Template' : 'Use Template'}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <Badge label={initialMode === 'create' ? 'New' : 'Editing'} tone="primary" />
+                  )}
+                </View>
               </View>
+
+              {appliedTplName ? (
+                <View
+                  style={[
+                    styles.appliedTplBar,
+                    { backgroundColor: colors.successSoft, borderColor: colors.success + '55' },
+                  ]}
+                >
+                  <Ionicons name="checkmark-circle" size={14} color={colors.success} />
+                  <Text style={[styles.appliedTplText, { color: colors.success }]} numberOfLines={1}>
+                    Template applied: {appliedTplName}
+                  </Text>
+                  <TouchableOpacity onPress={openTemplatePicker}>
+                    <Text style={[styles.appliedTplChange, { color: colors.primaryText }]}>Change</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
 
               {/* Switch between direct Template Sheet Form and classic Stacked Input Form */}
               <View style={[styles.styleSwitch, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -955,6 +1060,107 @@ export function DocumentDetailScreen({ navigation, route }: any) {
         </ScrollView>
       </KeyboardAvoidingView>
 
+      <Modal
+        visible={tplPickerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTplPickerOpen(false)}
+      >
+        <View style={styles.tplBackdrop}>
+          <View
+            style={[
+              styles.tplModal,
+              { backgroundColor: colors.card, borderColor: colors.borderStrong },
+            ]}
+          >
+            <View style={[styles.tplHeader, { borderBottomColor: colors.border }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.tplTitle, { color: colors.text }]}>Select Billing Template</Text>
+                <Text style={[styles.tplSub, { color: colors.textMuted }]}>
+                  Auto-fills issuer, buyer, bank & line items
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setTplPickerOpen(false)}
+                style={[styles.tplClose, { borderColor: colors.border }]}
+              >
+                <Ionicons name="close" size={17} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.tplScroll} contentContainerStyle={{ padding: 14, gap: 8 }}>
+              {tplLoading ? (
+                <Text style={{ color: colors.textMuted, fontFamily: FONTS.medium, fontSize: 12.5, textAlign: 'center', paddingVertical: 20 }}>
+                  Loading saved templates...
+                </Text>
+              ) : templates.length === 0 ? (
+                <View style={{ alignItems: 'center', paddingVertical: 22, gap: 8 }}>
+                  <Ionicons name="bookmarks-outline" size={28} color={colors.textMuted} />
+                  <Text style={{ color: colors.text, fontFamily: FONTS.bold, fontSize: 13 }}>
+                    No Saved Templates Yet
+                  </Text>
+                  <Text style={{ color: colors.textMuted, fontFamily: FONTS.regular, fontSize: 12, textAlign: 'center' }}>
+                    Create reusable invoice templates under Billing → Templates & Parties.
+                  </Text>
+                  <Button
+                    title="Manage Templates"
+                    variant="secondary"
+                    compact
+                    onPress={() => {
+                      setTplPickerOpen(false);
+                      navigation.navigate('TemplatesParties');
+                    }}
+                    style={{ marginTop: 6, borderRadius: 3 }}
+                  />
+                </View>
+              ) : (
+                templates.map((tpl) => {
+                  const d = tpl.data || {};
+                  const compName = d.companyDetails?.companyName || d.companyName || '—';
+                  const buyerName = d.buyer?.buyerName || d.buyerName || '—';
+                  const itemCount = Array.isArray(d.items) ? d.items.length : 0;
+                  const isActive = appliedTplName === tpl.name;
+                  return (
+                    <TouchableOpacity
+                      key={tpl.id}
+                      activeOpacity={0.78}
+                      onPress={() => applyTemplate(tpl)}
+                      style={[
+                        styles.tplRow,
+                        {
+                          backgroundColor: isActive ? colors.primarySoft : colors.bgSecondary,
+                          borderColor: isActive ? colors.primary : colors.border,
+                        },
+                      ]}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.tplRowTitle, { color: colors.text }]}>{tpl.name}</Text>
+                        <Text style={[styles.tplRowMeta, { color: colors.textMuted }]} numberOfLines={1}>
+                          Issuer: {compName} · Buyer: {buyerName}
+                        </Text>
+                        <Text style={[styles.tplRowMeta, { color: colors.primaryText, marginTop: 2 }]}>
+                          {itemCount} line item(s)
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.tplApplyBadge,
+                          { backgroundColor: isActive ? colors.success : colors.primary },
+                        ]}
+                      >
+                        <Text style={{ color: '#fff', fontFamily: FONTS.bold, fontSize: 10.5 }}>
+                          {isActive ? 'Applied' : 'Apply'}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
       <ConfirmModal
         visible={Boolean(confirmState)}
         title={confirmState?.title || ''}
@@ -1057,4 +1263,76 @@ const styles = StyleSheet.create({
   totalsBox: { borderTopWidth: 1, paddingTop: 10, marginTop: 4, gap: 6 },
   totalLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   histRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1 },
+  useTplBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 3,
+    borderWidth: 1,
+  },
+  useTplBtnText: { fontFamily: FONTS.bold, fontSize: 11 },
+  appliedTplBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderWidth: 1,
+    borderRadius: 3,
+    marginBottom: 8,
+  },
+  appliedTplText: { fontFamily: FONTS.semibold, fontSize: 11.5, flex: 1 },
+  appliedTplChange: { fontFamily: FONTS.bold, fontSize: 11.5 },
+  tplBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(6, 12, 20, 0.72)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  tplModal: {
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '78%',
+    borderRadius: 4,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  tplHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    gap: 10,
+  },
+  tplTitle: { fontFamily: FONTS.extrabold, fontSize: 14.5 },
+  tplSub: { fontFamily: FONTS.regular, fontSize: 11, marginTop: 1 },
+  tplClose: {
+    width: 30,
+    height: 30,
+    borderRadius: 3,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tplScroll: { flexShrink: 1 },
+  tplRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 11,
+    borderRadius: 3,
+    borderWidth: 1,
+  },
+  tplRowTitle: { fontFamily: FONTS.bold, fontSize: 13 },
+  tplRowMeta: { fontFamily: FONTS.regular, fontSize: 11 },
+  tplApplyBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 3,
+  },
 });

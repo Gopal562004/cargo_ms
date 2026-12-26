@@ -76,6 +76,7 @@ export interface DocumentRecord {
   createdBy?: { id?: string; name?: string; email?: string };
   createdAt: string;
   updatedAt: string;
+  statusHistory?: StatusHistoryEntry[];
   _offlinePending?: boolean;
 }
 

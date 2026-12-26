@@ -10,10 +10,35 @@ interface BrandLogoProps {
   size?: 'sm' | 'md' | 'lg';
   subtitle?: string;
   showText?: boolean;
+  /** Forces dark ink colors when placed on a light chip regardless of dark mode. */
+  forceLightSurface?: boolean;
+  /** Forces crisp white/light ink colors when placed on a dark header band. */
+  forceDarkSurface?: boolean;
 }
 
-export function BrandLogo({ size = 'md', subtitle, showText = true }: BrandLogoProps) {
+export function BrandLogo({
+  size = 'md',
+  subtitle,
+  showText = true,
+  forceLightSurface = false,
+  forceDarkSurface = false,
+}: BrandLogoProps) {
   const { colors } = useThemeStore();
+  const titleColor = forceDarkSurface
+    ? '#ffffff'
+    : forceLightSurface
+    ? '#0f1c2b'
+    : colors.text;
+  const accentColor = forceDarkSurface
+    ? '#7dd3fc'
+    : forceLightSurface
+    ? '#0f4c75'
+    : colors.primary;
+  const subColor = forceDarkSurface
+    ? '#bae6fd'
+    : forceLightSurface
+    ? '#475569'
+    : colors.textMuted;
   const box = size === 'sm' ? 32 : size === 'lg' ? 50 : 40;
   const imgSize = box - 4;
   const titleSize = size === 'sm' ? 16 : size === 'lg' ? 23 : 18;
@@ -27,7 +52,7 @@ export function BrandLogo({ size = 'md', subtitle, showText = true }: BrandLogoP
           {
             width: box,
             height: box,
-            borderRadius: RADII.sm,
+            borderRadius: 4,
           },
         ]}
       >
@@ -46,15 +71,15 @@ export function BrandLogo({ size = 'md', subtitle, showText = true }: BrandLogoP
           <Text
             style={[
               styles.title,
-              { color: colors.text, fontSize: titleSize, lineHeight: titleLine },
+              { color: titleColor, fontSize: titleSize, lineHeight: titleLine },
             ]}
             numberOfLines={1}
           >
-            Cargo<Text style={{ color: colors.primary }}>Hub</Text>
+            Cargo<Text style={{ color: accentColor }}>Hub</Text>
           </Text>
           {subtitle ? (
             <Text
-              style={[styles.subtitle, { color: colors.textMuted }]}
+              style={[styles.subtitle, { color: subColor }]}
               numberOfLines={1}
             >
               {subtitle}

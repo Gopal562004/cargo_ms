@@ -14,6 +14,8 @@ import { RootNavigator, navigationRef } from './src/navigation/RootNavigator';
 import { AnimatedSplash } from './src/components/AnimatedSplash';
 import { WebRubberBand } from './src/components/WebRubberBand';
 import { AppUpdateModal } from './src/components/AppUpdateModal';
+import { ConsentModal } from './src/components/ConsentModal';
+import { AccessRequiredModal } from './src/components/AccessRequiredModal';
 import { setupQuickActions } from './src/services/quickActionsService';
 import { useThemeStore } from './src/store/themeStore';
 import { useAuthStore } from './src/store/authStore';
@@ -21,13 +23,22 @@ import { useSyncStore } from './src/store/syncStore';
 import { usePrivacyStore } from './src/store/privacyStore';
 import { useSecurityStore } from './src/store/securityStore';
 import { useUpdateStore } from './src/store/updateStore';
+import { useConsentStore } from './src/store/consentStore';
 
 export default function App() {
   const { mode, loadTheme } = useThemeStore();
-  const { isAuthenticated, checkAuth } = useAuthStore();
+  const { user, isAuthenticated, checkAuth } = useAuthStore();
   const { initSync, syncAllPortals } = useSyncStore();
   const { loadPrivacy } = usePrivacyStore();
   const { loadSecurity } = useSecurityStore();
+  const {
+    hydrated: consentHydrated,
+    needsConsent,
+    reviewOpen: consentReviewOpen,
+    setReviewOpen: setConsentReviewOpen,
+    initConsent,
+    syncReceiptWithUser,
+  } = useConsentStore();
   const {
     currentVersion,
     remoteBuild,
@@ -54,9 +65,10 @@ export default function App() {
       await loadPrivacy();
       await loadSecurity();
       await initSync();
+      await initConsent();
       await checkAuth();
     })();
-  }, [loadTheme, loadPrivacy, loadSecurity, initSync, checkAuth]);
+  }, [loadTheme, loadPrivacy, loadSecurity, initSync, initConsent, checkAuth]);
 
   // Automatic OTA update check on native startup (100% data-safe)
   useEffect(() => {
@@ -71,6 +83,9 @@ export default function App() {
 
   useEffect(() => {
     if (!isAuthenticated) return;
+    if (user?.id) {
+      syncReceiptWithUser(user.id).catch(() => {});
+    }
     syncAllPortals().catch(() => {});
 
     const navigateShortcut = (id?: string | null) => {
@@ -116,6 +131,15 @@ export default function App() {
     };
   }, [isAuthenticated, syncAllPortals]);
 
+  const isAccessLocked = Boolean(
+    user &&
+      user.role !== 'ADMIN' &&
+      (user.subscriptionPlan === 'NO_ACTIVE_PLAN' ||
+        user.subscriptionStatus === 'PENDING' ||
+        !Array.isArray(user.allowedServices) ||
+        user.allowedServices.length === 0)
+  );
+
   return (
     <SafeAreaProvider>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
@@ -128,8 +152,16 @@ export default function App() {
           onFinish={() => setShowSplash(false)}
         />
       ) : null}
+      <ConsentModal
+        visible={!showSplash && consentHydrated && (needsConsent || consentReviewOpen)}
+        readOnly={!needsConsent && consentReviewOpen}
+        onClose={() => setConsentReviewOpen(false)}
+      />
+      <AccessRequiredModal
+        visible={!showSplash && consentHydrated && !needsConsent && isAuthenticated && isAccessLocked}
+      />
       <AppUpdateModal
-        visible={!showSplash && updateModalVisible && updateAvailable}
+        visible={!showSplash && !needsConsent && !isAccessLocked && updateModalVisible && updateAvailable}
         updateAvailable={updateAvailable}
         installing={installingUpdate}
         version={remoteBuild?.version || currentVersion}

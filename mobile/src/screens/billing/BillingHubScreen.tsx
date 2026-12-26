@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useThemeStore } from '../../store/themeStore';
@@ -24,9 +24,12 @@ import {
 } from '../../components/ui';
 import { RADII } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
+import { AppBackdrop } from '../../components/AppBackdrop';
 
 export function BillingHubScreen({ navigation }: any) {
   const { colors } = useThemeStore();
+  const insets = useSafeAreaInsets();
+  const [headerBandHeight, setHeaderBandHeight] = useState(248);
   const { syncAllPortals, lastSyncedAt } = useSyncStore();
 
   const [tab, setTab] = useState<'SALES' | 'PURCHASE'>('SALES');
@@ -75,7 +78,14 @@ export function BillingHubScreen({ navigation }: any) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
-      <View style={styles.header}>
+      <AppBackdrop variant="billing" bandHeight={headerBandHeight} />
+      <View
+        onLayout={(e) => {
+          const h = Math.round(e.nativeEvent.layout.height + insets.top);
+          if (h > 80 && Math.abs(h - headerBandHeight) > 1) setHeaderBandHeight(h);
+        }}
+      >
+        <View style={styles.header}>
         <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
             Billing Hub
@@ -162,6 +172,7 @@ export function BillingHubScreen({ navigation }: any) {
             );
           })}
         </View>
+      </View>
       </View>
 
       <FlatList
@@ -282,7 +293,7 @@ const styles = StyleSheet.create({
   segment: { flexDirection: 'row', padding: 4, borderRadius: RADII.md, borderWidth: 1, marginBottom: 10 },
   segBtn: { flex: 1, paddingVertical: 8, borderRadius: RADII.sm, alignItems: 'center' },
   segText: { fontSize: 11.5, fontWeight: '700' },
-  list: { paddingHorizontal: 16, paddingBottom: 116 },
+  list: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 116 },
   invCard: { marginBottom: 10, padding: 12 },
   invTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   invNo: { fontFamily: FONTS.bold, fontSize: 13.5 },
