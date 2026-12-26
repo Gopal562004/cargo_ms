@@ -169,12 +169,13 @@ export function Input({
           style={[
             styles.input,
             { color: colors.text },
+            Platform.OS === 'web' ? ({ outlineStyle: 'none', width: '100%' } as any) : null,
             props.multiline && styles.inputMultiline,
             style,
           ]}
           {...props}
         />
-        {rightElement}
+        {rightElement ? <View style={{ flexShrink: 0, marginLeft: 4 }}>{rightElement}</View> : null}
       </View>
       {error ? <Text style={[styles.inputError, { color: colors.danger }]}>{error}</Text> : null}
     </View>
@@ -551,7 +552,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   card: {
-    borderRadius: RADII.lg,
+    borderRadius: 6,
     borderWidth: 1,
     padding: 14,
     shadowColor: '#0f1c2b',
@@ -567,12 +568,12 @@ const styles = StyleSheet.create({
     gap: 7,
     paddingVertical: 12,
     paddingHorizontal: 16,
-    borderRadius: RADII.md,
+    borderRadius: 4,
   },
   buttonCompact: {
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: RADII.sm,
+    borderRadius: 3,
   },
   buttonText: {
     fontFamily: FONTS.semibold,
@@ -584,6 +585,7 @@ const styles = StyleSheet.create({
   },
   inputWrap: {
     marginBottom: 12,
+    minWidth: 0,
   },
   inputLabel: {
     fontFamily: FONTS.semibold,
@@ -594,12 +596,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: RADII.sm,
-    paddingHorizontal: 11,
+    borderRadius: 3,
+    paddingHorizontal: 10,
+    minWidth: 0,
+    overflow: 'hidden',
   },
   input: {
     fontFamily: FONTS.regular,
     flex: 1,
+    minWidth: 0,
     fontSize: 13.5,
     paddingVertical: 10,
   },

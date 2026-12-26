@@ -25,6 +25,7 @@ import {
 import { RADII } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import { AppBackdrop } from '../../components/AppBackdrop';
+import { buildGstr1Json, buildTallyXml, shareExportFile } from '../../utils/caExports';
 
 export function BillingHubScreen({ navigation }: any) {
   const { colors } = useThemeStore();
@@ -139,14 +140,34 @@ export function BillingHubScreen({ navigation }: any) {
             style={[styles.shortcut, { backgroundColor: colors.card, borderColor: colors.border }]}
           >
             <Ionicons name="book-outline" size={16} color={colors.warning} />
-            <Text style={[styles.shortcutText, { color: colors.text }]}>Accounting Ledgers</Text>
+            <Text style={[styles.shortcutText, { color: colors.text }]}>Ledgers</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => navigation.navigate('TemplatesParties')}
             style={[styles.shortcut, { backgroundColor: colors.card, borderColor: colors.border }]}
           >
             <Ionicons name="people-outline" size={16} color={colors.info} />
-            <Text style={[styles.shortcutText, { color: colors.text }]}>Templates & Parties</Text>
+            <Text style={[styles.shortcutText, { color: colors.text }]}>Templates</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={async () => {
+              const xml = buildTallyXml(salesDocs, purchaseDocs);
+              await shareExportFile(xml, `CargoHub-Tally-${new Date().toISOString().slice(0, 10)}.xml`, 'application/xml').catch(() => {});
+            }}
+            style={[styles.shortcut, { backgroundColor: colors.card, borderColor: colors.border }]}
+          >
+            <Ionicons name="download-outline" size={15} color={colors.success} />
+            <Text style={[styles.shortcutText, { color: colors.text }]}>Tally XML</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={async () => {
+              const json = buildGstr1Json(salesDocs);
+              await shareExportFile(json, `CargoHub-GSTR1-${new Date().toISOString().slice(0, 10)}.json`, 'application/json').catch(() => {});
+            }}
+            style={[styles.shortcut, { backgroundColor: colors.card, borderColor: colors.border }]}
+          >
+            <Ionicons name="document-text-outline" size={15} color={colors.primaryText} />
+            <Text style={[styles.shortcutText, { color: colors.text }]}>GSTR-1</Text>
           </TouchableOpacity>
         </View>
 
@@ -278,9 +299,10 @@ const styles = StyleSheet.create({
   },
   newBtnText: { fontFamily: FONTS.bold, fontSize: 12.5 },
   kpiRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
-  shortcuts: { flexDirection: 'row', gap: 8, marginBottom: 8 },
+  shortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
   shortcut: {
-    flex: 1,
+    width: '48.5%',
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

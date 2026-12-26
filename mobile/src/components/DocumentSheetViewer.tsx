@@ -500,6 +500,33 @@ export function DocumentSheetViewer({
           </View>
         ) : null}
 
+        {/* Optional Indian Export / GST Compliance Summary (only shown when filled) */}
+        {(data.lutNumber || (data.currency && data.currency !== 'INR') || data.rcmApplied || Number(data.tdsRate || 0) > 0) ? (
+          <View style={styles.bankBox}>
+            <Text style={styles.cellLabel}>EXPORT & GST COMPLIANCE</Text>
+            {data.lutNumber ? (
+              <Text style={styles.smallText}>
+                LUT No.: {data.lutNumber}
+                {data.lutValidTill ? ` (Valid till ${data.lutValidTill})` : ''} · Zero-rated export
+              </Text>
+            ) : null}
+            {data.currency && data.currency !== 'INR' ? (
+              <Text style={styles.smallText}>
+                Currency: {data.currency} · Ex-Rate: ₹{Number(data.exchangeRate || 1).toFixed(2)}/{data.currency}
+              </Text>
+            ) : null}
+            {data.rcmApplied ? (
+              <Text style={styles.smallBold}>Tax payable under Reverse Charge Mechanism (RCM)</Text>
+            ) : null}
+            {Number(data.tdsRate || 0) > 0 ? (
+              <Text style={styles.smallText}>
+                TDS Applicable: {data.tdsRate}% (Est. Net Receivable:{' '}
+                {formatCurrency(Math.max(0, totals.grandTotal * (1 - Number(data.tdsRate) / 100)))})
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
         <View style={styles.sheetFooter}>
           <Text style={styles.footerTiny}>
             {editable ? 'Fill directly inside the invoice sheet' : 'Computer-generated CargoMS document preview'}
@@ -702,6 +729,36 @@ export function DocumentSheetViewer({
           </Text>
         )}
       </View>
+
+      {/* Optional Indian Customs & Container Details (only shown when filled) */}
+      {(data.shippingBillNo || data.billOfEntryNo || data.leoDate || data.chaJobNo || data.igmEgmNo || data.containerNo || data.sealNo) ? (
+        <View style={styles.bankBox}>
+          <Text style={styles.cellLabel}>CUSTOMS & CONTAINER DETAILS</Text>
+          <Text style={styles.smallText}>
+            {[
+              data.shippingBillNo ? `SB: ${data.shippingBillNo}` : '',
+              data.billOfEntryNo ? `BE: ${data.billOfEntryNo}` : '',
+              data.leoDate ? `LEO: ${data.leoDate}` : '',
+              data.chaJobNo ? `CHA Job: ${data.chaJobNo}` : '',
+              data.igmEgmNo ? `IGM/EGM: ${data.igmEgmNo}` : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+          {(data.containerNo || data.sealNo) ? (
+            <Text style={styles.smallText}>
+              {[
+                data.containerNo ? `Container: ${data.containerNo}` : '',
+                data.containerSize ? `(${data.containerSize})` : '',
+                data.sealNo ? `Seal: ${data.sealNo}` : '',
+                data.freeDays ? `Free Days: ${data.freeDays}` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={styles.sheetFooter}>
         <Text style={styles.footerTiny}>Status: {status.replace(/_/g, ' ')}</Text>

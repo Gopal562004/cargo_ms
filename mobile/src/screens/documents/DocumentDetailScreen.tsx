@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   RefreshControl,
@@ -53,6 +54,9 @@ import {
 import { DocumentSheetViewer } from '../../components/DocumentSheetViewer';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { FadeInView } from '../../components/FadeInView';
+import { HsnPickerModal, PortPickerModal } from '../../components/IndiaPickers';
+import { DatePickerModal } from '../../components/DatePickerModal';
+import { CONTAINER_SIZES, SUPPORTED_CURRENCIES } from '../../constants/indiaLogistics';
 import { FONTS } from '../../theme/typography';
 
 export function DocumentDetailScreen({ navigation, route }: any) {
@@ -75,6 +79,11 @@ export function DocumentDetailScreen({ navigation, route }: any) {
   const [tplLoading, setTplLoading] = useState(false);
   const [templates, setTemplates] = useState<TemplateRecord[]>([]);
   const [appliedTplName, setAppliedTplName] = useState<string>('');
+  const [hsnPickerIndex, setHsnPickerIndex] = useState<number | null>(null);
+  const [portPickerField, setPortPickerField] = useState<string | null>(null);
+  const [datePickerState, setDatePickerState] = useState<{ field: string; title: string } | null>(null);
+  const [showIndiaExtras, setShowIndiaExtras] = useState(false);
+  const [showCustomsExtras, setShowCustomsExtras] = useState(false);
   const [previousStatus, setPreviousStatus] = useState<DocumentStatus | null>(null);
   const [confirmState, setConfirmState] = useState<{
     title: string;
@@ -431,6 +440,28 @@ export function DocumentDetailScreen({ navigation, route }: any) {
     setTplPickerOpen(false);
   };
 
+  const handleWhatsAppShare = () => {
+    const party = isPurchase
+      ? formData.vendorName || 'Supplier'
+      : formData.buyerName || formData.consigneeName || '';
+    const refNo = formData.airwayBillNo || formData.awbNumber || formData.billOfLadingNo || '';
+    const lines = [
+      `*CargoHub — ${DOCUMENT_TYPES[documentType]?.name || documentType}*`,
+      `Doc #: ${documentNumber || title || 'DRAFT'}`,
+      `Status: ${status.replace(/_/g, ' ')}`,
+      party ? `Party: ${party}` : '',
+      refNo ? `AWB / B/L: ${refNo}` : '',
+      isTaxInvoice ? `Total: ${formatCurrency(totals.grandTotal)}` : '',
+      formData.lutNumber ? `LUT: ${formData.lutNumber}` : '',
+      formData.shippingBillNo ? `SB: ${formData.shippingBillNo}` : '',
+      formData.containerNo ? `Container: ${formData.containerNo}` : '',
+    ].filter(Boolean);
+    const url = `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
+    Linking.openURL(url).catch(() =>
+      Alert.alert('WhatsApp Unavailable', 'Unable to open WhatsApp on this device.')
+    );
+  };
+
   const handlePrintPdf = async () => {
     if (!docId) {
       Alert.alert('Save First', 'Please save the document before printing.');
@@ -514,6 +545,20 @@ export function DocumentDetailScreen({ navigation, route }: any) {
                   onPress={handleSharePdf}
                   style={{ flex: 1 }}
                 />
+                <TouchableOpacity
+                  onPress={handleWhatsAppShare}
+                  activeOpacity={0.78}
+                  style={{
+                    width: 40,
+                    borderRadius: 4,
+                    backgroundColor: '#16a34a',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                  accessibilityLabel="Share on WhatsApp"
+                >
+                  <Ionicons name="logo-whatsapp" size={18} color="#ffffff" />
+                </TouchableOpacity>
               </View>
 
               <DocumentSheetViewer
@@ -892,7 +937,16 @@ export function DocumentDetailScreen({ navigation, route }: any) {
                         label="HSN"
                         value={item.hsnCode || ''}
                         onChangeText={(v) => updateItem(idx, { hsnCode: v })}
-                        containerStyle={{ flex: 1.2 }}
+                        containerStyle={{ flex: 1.35 }}
+                        rightElement={
+                          <TouchableOpacity
+                            onPress={() => setHsnPickerIndex(idx)}
+                            style={{ padding: 4 }}
+                            accessibilityLabel="Search HSN or SAC code"
+                          >
+                            <Ionicons name="search-outline" size={15} color={colors.primaryText} />
+                          </TouchableOpacity>
+                        }
                       />
                     </View>
                     <Text style={[styles.subLabel, { color: colors.textSecondary }]}>GST %</Text>
@@ -935,6 +989,134 @@ export function DocumentDetailScreen({ navigation, route }: any) {
                   <TotalLine label="Grand Total" value={formatCurrency(totals.grandTotal)} color={colors.success} bold />
                 </View>
               </Card>
+
+              {/* Optional Indian Export / GST Compliance Fields (hidden unless expanded) */}
+              <Card style={{ marginBottom: 12 }}>
+                <TouchableOpacity
+                  onPress={() => setShowIndiaExtras((v) => !v)}
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                    <Ionicons name="globe-outline" size={16} color={colors.primaryText} />
+                    <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0, fontSize: 13.5 }]}>
+                      Export / GST Extras (Optional)
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name={showIndiaExtras ? 'chevron-up' : 'chevron-down'}
+                    size={16}
+                    color={colors.textMuted}
+                  />
+                </TouchableOpacity>
+
+                {showIndiaExtras ? (
+                  <View style={{ marginTop: 12, gap: 6 }}>
+                    <Text style={[styles.subLabel, { color: colors.textSecondary }]}>Currency</Text>
+                    <View style={styles.gstRow}>
+                      {SUPPORTED_CURRENCIES.map((cur) => {
+                        const active = (formData.currency || 'INR') === cur.code;
+                        return (
+                          <TouchableOpacity
+                            key={cur.code}
+                            onPress={() => {
+                              setField('currency', cur.code);
+                              if (!formData.exchangeRate || formData.currency === 'INR') {
+                                setField('exchangeRate', String(cur.defaultRate));
+                              }
+                            }}
+                            style={[
+                              styles.gstChip,
+                              {
+                                backgroundColor: active ? colors.primary : colors.bgSecondary,
+                                borderColor: active ? colors.primary : colors.border,
+                              },
+                            ]}
+                          >
+                            <Text style={{ fontSize: 11, fontFamily: FONTS.bold, color: active ? colors.primaryFg : colors.textSecondary }}>
+                              {cur.code}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    {formData.currency && formData.currency !== 'INR' ? (
+                      <Input
+                        label={`Exchange Rate (₹ per ${formData.currency})`}
+                        keyboardType="numeric"
+                        placeholder="84.00"
+                        value={String(formData.exchangeRate || '')}
+                        onChangeText={(v) => setField('exchangeRate', v)}
+                      />
+                    ) : null}
+
+                    {!isPurchase ? (
+                      <View style={styles.row2}>
+                        <Input
+                          label="LUT Number (0% Export)"
+                          placeholder="AD270326..."
+                          autoCapitalize="characters"
+                          value={formData.lutNumber || ''}
+                          onChangeText={(v) => setField('lutNumber', v)}
+                          containerStyle={{ flex: 1.3 }}
+                        />
+                        <Input
+                          label="Valid Till"
+                          placeholder="31/03/2027"
+                          value={formData.lutValidTill || ''}
+                          onChangeText={(v) => setField('lutValidTill', v)}
+                          containerStyle={{ flex: 0.9 }}
+                          rightElement={
+                            <TouchableOpacity
+                              onPress={() =>
+                                setDatePickerState({ field: 'lutValidTill', title: 'LUT Valid Till' })
+                              }
+                              style={{ padding: 4 }}
+                              accessibilityLabel="Open calendar"
+                            >
+                              <Ionicons name="calendar-outline" size={15} color={colors.primaryText} />
+                            </TouchableOpacity>
+                          }
+                        />
+                      </View>
+                    ) : null}
+
+                    <View style={styles.row2}>
+                      <View style={{ flex: 1.15, minWidth: 0, marginBottom: 12 }}>
+                        <Text style={[styles.subLabel, { color: colors.textSecondary, marginBottom: 5, fontFamily: FONTS.semibold, fontSize: 11.5 }]}>
+                          Reverse Charge (RCM)
+                        </Text>
+                        <TouchableOpacity
+                          onPress={() => setField('rcmApplied', !formData.rcmApplied)}
+                          style={[
+                            styles.taxToggle,
+                            {
+                              height: 41,
+                              justifyContent: 'center',
+                              flex: 0,
+                              borderRadius: 3,
+                              backgroundColor: formData.rcmApplied ? colors.warningSoft : colors.bgSecondary,
+                              borderColor: formData.rcmApplied ? colors.warning : colors.borderStrong,
+                            },
+                          ]}
+                        >
+                          <Text style={{ fontSize: 11.5, fontFamily: FONTS.bold, color: formData.rcmApplied ? colors.warning : colors.textSecondary }}>
+                            {formData.rcmApplied ? 'RCM: Applies (ON)' : 'Not Applicable'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                      <Input
+                        label="TDS % (Optional)"
+                        keyboardType="numeric"
+                        placeholder="0 / 1 / 2"
+                        value={String(formData.tdsRate || '')}
+                        onChangeText={(v) => setField('tdsRate', v)}
+                        containerStyle={{ flex: 0.85 }}
+                      />
+                    </View>
+                  </View>
+                ) : null}
+              </Card>
             </>
           ) : (
             /* FREIGHT / EDI / COMMERCIAL EDITOR */
@@ -955,6 +1137,15 @@ export function DocumentDetailScreen({ navigation, route }: any) {
                   value={isSea ? formData.portOfLoading || '' : formData.originAirport || ''}
                   onChangeText={(v) => setField(isSea ? 'portOfLoading' : 'originAirport', v)}
                   containerStyle={{ flex: 1 }}
+                  rightElement={
+                    <TouchableOpacity
+                      onPress={() => setPortPickerField(isSea ? 'portOfLoading' : 'originAirport')}
+                      style={{ padding: 4 }}
+                      accessibilityLabel="Pick Indian port or airport"
+                    >
+                      <Ionicons name="search-outline" size={15} color={colors.primaryText} />
+                    </TouchableOpacity>
+                  }
                 />
                 <Input
                   label={isSea ? 'Port of Discharge' : 'Destination'}
@@ -963,8 +1154,156 @@ export function DocumentDetailScreen({ navigation, route }: any) {
                   value={isSea ? formData.portOfDischarge || '' : formData.destinationAirport || ''}
                   onChangeText={(v) => setField(isSea ? 'portOfDischarge' : 'destinationAirport', v)}
                   containerStyle={{ flex: 1 }}
+                  rightElement={
+                    <TouchableOpacity
+                      onPress={() => setPortPickerField(isSea ? 'portOfDischarge' : 'destinationAirport')}
+                      style={{ padding: 4 }}
+                      accessibilityLabel="Pick Indian port or airport"
+                    >
+                      <Ionicons name="search-outline" size={15} color={colors.primaryText} />
+                    </TouchableOpacity>
+                  }
                 />
               </View>
+
+              {/* Optional ICEGATE / Customs & Container Tracking */}
+              <TouchableOpacity
+                onPress={() => setShowCustomsExtras((v) => !v)}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingVertical: 9,
+                  paddingHorizontal: 10,
+                  borderRadius: 4,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.bgSecondary,
+                  marginBottom: showCustomsExtras ? 10 : 6,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontFamily: FONTS.bold, color: colors.textSecondary }}>
+                  Customs & Container Details (Optional)
+                </Text>
+                <Ionicons
+                  name={showCustomsExtras ? 'chevron-up' : 'chevron-down'}
+                  size={15}
+                  color={colors.textMuted}
+                />
+              </TouchableOpacity>
+
+              {showCustomsExtras ? (
+                <View style={{ marginBottom: 8 }}>
+                  <View style={styles.row2}>
+                    <Input
+                      label="Shipping Bill (SB) #"
+                      placeholder="SB1234567"
+                      autoCapitalize="characters"
+                      value={formData.shippingBillNo || ''}
+                      onChangeText={(v) => setField('shippingBillNo', v)}
+                      containerStyle={{ flex: 1 }}
+                    />
+                    <Input
+                      label="Bill of Entry (BE) #"
+                      placeholder="BE1234567"
+                      autoCapitalize="characters"
+                      value={formData.billOfEntryNo || ''}
+                      onChangeText={(v) => setField('billOfEntryNo', v)}
+                      containerStyle={{ flex: 1 }}
+                    />
+                  </View>
+                  <View style={styles.row2}>
+                    <Input
+                      label="LEO Date"
+                      placeholder="DD/MM/YYYY"
+                      value={formData.leoDate || ''}
+                      onChangeText={(v) => setField('leoDate', v)}
+                      containerStyle={{ flex: 1 }}
+                      rightElement={
+                        <TouchableOpacity
+                          onPress={() =>
+                            setDatePickerState({ field: 'leoDate', title: 'LEO Date' })
+                          }
+                          style={{ padding: 4 }}
+                          accessibilityLabel="Open calendar"
+                        >
+                          <Ionicons name="calendar-outline" size={15} color={colors.primaryText} />
+                        </TouchableOpacity>
+                      }
+                    />
+                    <Input
+                      label="CHA Job Sheet #"
+                      placeholder="JOB/2026/001"
+                      value={formData.chaJobNo || ''}
+                      onChangeText={(v) => setField('chaJobNo', v)}
+                      containerStyle={{ flex: 1 }}
+                    />
+                  </View>
+                  <Input
+                    label="IGM / EGM Number"
+                    placeholder="Optional manifest reference"
+                    value={formData.igmEgmNo || ''}
+                    onChangeText={(v) => setField('igmEgmNo', v)}
+                  />
+                  {isSea ? (
+                    <>
+                      <View style={styles.row2}>
+                        <Input
+                          label="Container #"
+                          placeholder="MSCU1234567"
+                          autoCapitalize="characters"
+                          value={formData.containerNo || ''}
+                          onChangeText={(v) => setField('containerNo', v)}
+                          containerStyle={{ flex: 1.2 }}
+                        />
+                        <Input
+                          label="Seal #"
+                          placeholder="SL998811"
+                          autoCapitalize="characters"
+                          value={formData.sealNo || ''}
+                          onChangeText={(v) => setField('sealNo', v)}
+                          containerStyle={{ flex: 1 }}
+                        />
+                      </View>
+                      <View style={styles.row2}>
+                        <Input
+                          label="Free Days"
+                          keyboardType="numeric"
+                          placeholder="7 / 14"
+                          value={String(formData.freeDays || '')}
+                          onChangeText={(v) => setField('freeDays', v)}
+                          containerStyle={{ flex: 0.7 }}
+                        />
+                        <View style={{ flex: 1.5 }}>
+                          <Text style={[styles.subLabel, { color: colors.textSecondary }]}>Size</Text>
+                          <View style={styles.gstRow}>
+                            {CONTAINER_SIZES.slice(0, 4).map((sz) => {
+                              const active = formData.containerSize === sz;
+                              return (
+                                <TouchableOpacity
+                                  key={sz}
+                                  onPress={() => setField('containerSize', sz)}
+                                  style={[
+                                    styles.gstChip,
+                                    {
+                                      backgroundColor: active ? colors.primary : colors.bgSecondary,
+                                      borderColor: active ? colors.primary : colors.border,
+                                    },
+                                  ]}
+                                >
+                                  <Text style={{ fontSize: 10.5, fontFamily: FONTS.bold, color: active ? colors.primaryFg : colors.textSecondary }}>
+                                    {sz}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                        </View>
+                      </View>
+                    </>
+                  ) : null}
+                </View>
+              ) : null}
 
               <Input
                 label="Shipper Name & Address"
@@ -1161,6 +1500,43 @@ export function DocumentDetailScreen({ navigation, route }: any) {
         </View>
       </Modal>
 
+      <HsnPickerModal
+        visible={hsnPickerIndex !== null}
+        onClose={() => setHsnPickerIndex(null)}
+        onSelect={(item) => {
+          if (hsnPickerIndex === null) return;
+          const current = items[hsnPickerIndex];
+          updateItem(hsnPickerIndex, {
+            hsnCode: item.code,
+            gstRate: item.gstRate,
+            description: current?.description?.trim() ? current.description : item.description,
+          });
+        }}
+      />
+
+      <PortPickerModal
+        visible={portPickerField !== null}
+        defaultFilter={isSea ? 'SEAPORT' : 'AIRPORT'}
+        onClose={() => setPortPickerField(null)}
+        onSelect={(item) => {
+          if (portPickerField) {
+            setField(portPickerField, item.code);
+          }
+        }}
+      />
+
+      <DatePickerModal
+        visible={datePickerState !== null}
+        title={datePickerState?.title || 'Select Date'}
+        value={datePickerState ? formData[datePickerState.field] : ''}
+        onClose={() => setDatePickerState(null)}
+        onSelect={(formatted) => {
+          if (datePickerState) {
+            setField(datePickerState.field, formatted);
+          }
+        }}
+      />
+
       <ConfirmModal
         visible={Boolean(confirmState)}
         title={confirmState?.title || ''}
@@ -1253,13 +1629,13 @@ const styles = StyleSheet.create({
   statusChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 4, borderWidth: 1 },
   row2: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   row3: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-  taxToggle: { flex: 1, paddingVertical: 8, borderRadius: 4, borderWidth: 1, alignItems: 'center' },
+  taxToggle: { flex: 1, paddingVertical: 8, borderRadius: 3, borderWidth: 1, alignItems: 'center' },
   itemsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   addItemBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  lineItemBox: { borderWidth: 1, borderRadius: 6, padding: 10, marginBottom: 8 },
+  lineItemBox: { borderWidth: 1, borderRadius: 4, padding: 10, marginBottom: 8 },
   lineItemTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   gstRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 2 },
-  gstChip: { flex: 1, minWidth: 44, paddingVertical: 6, borderRadius: 6, borderWidth: 1, alignItems: 'center' },
+  gstChip: { flex: 1, minWidth: 44, paddingVertical: 6, borderRadius: 3, borderWidth: 1, alignItems: 'center' },
   totalsBox: { borderTopWidth: 1, paddingTop: 10, marginTop: 4, gap: 6 },
   totalLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   histRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1 },
