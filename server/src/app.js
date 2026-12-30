@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
+import { expressMiddleware as lognexisMiddleware } from 'lognexis-node';
 import { errorHandler, notFound } from './middleware/error.middleware.js';
 import authRoutes from './routes/auth.routes.js';
 import documentRoutes from './routes/document.routes.js';
@@ -67,6 +68,25 @@ if (process.env.NODE_ENV !== 'test') {
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+
+// ─── LogNexis Request & Error Monitoring ─────────────
+if (process.env.LOGNEXIS_API_KEY && process.env.NODE_ENV !== 'test') {
+  app.use(
+    lognexisMiddleware({
+      apiKey: process.env.LOGNEXIS_API_KEY,
+      captureBody: true,
+      captureHeaders: false,
+      excludePaths: [
+        '/health',
+        '/api/health',
+        '/favicon.ico',
+        '/api/auth/login',
+        '/api/auth/register',
+        '/api/auth/refresh',
+      ],
+    })
+  );
+}
 
 // ─── Root & Health Check ───────────────────────────────
 app.get('/', (req, res) => {
