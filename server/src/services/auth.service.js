@@ -297,7 +297,7 @@ export async function loginUser({ email, username, identifier, password, license
   }
 
   if (user.isActive === false || user.subscriptionStatus === 'INACTIVE' || user.subscriptionStatus === 'SUSPENDED') {
-    throw new AppError('This user account has been suspended or deactivated on the website. Please contact your administrator to renew.', 403);
+    throw new AppError('This account is suspended or inactive. Contact gopalgawas2004@gmail.com to activate or renew your plan.', 403);
   }
 
   // Check if subscription has expired (Admins are exempt)
@@ -308,7 +308,7 @@ export async function loginUser({ email, username, identifier, password, license
   ) {
     const expiredDateStr = new Date(user.subscriptionExpiresAt).toLocaleDateString('en-IN');
     throw new AppError(
-      `Your subscription expired on ${expiredDateStr}. Please renew your subscription on the website to sign in.`,
+      `Your subscription expired on ${expiredDateStr}. Contact gopalgawas2004@gmail.com to renew your plan.`,
       403
     );
   }
@@ -389,7 +389,7 @@ export async function desktopVerifyUser({ identifier, password, licenseKey, mach
 
   if (user.role !== 'ADMIN' && user.subscriptionExpiresAt && new Date(user.subscriptionExpiresAt).getTime() < Date.now()) {
     const expDate = new Date(user.subscriptionExpiresAt).toLocaleDateString('en-IN');
-    throw new AppError(`Your subscription expired on ${expDate}. Please renew your subscription plan on the website.`, 403);
+    throw new AppError(`Your subscription expired on ${expDate}. Contact gopalgawas2004@gmail.com to renew your plan.`, 403);
   }
 
   const { passwordHash, ...userWithoutPassword } = user;
