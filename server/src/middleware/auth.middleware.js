@@ -72,16 +72,16 @@ export async function requireActiveSubscription(req, _res, next) {
     });
 
     if (!user || user.isActive === false) {
-      return next(new AppError('Your account has been suspended or deactivated. Contact your administrator.', 403));
+      return next(new AppError('Your account has been suspended or deactivated. Contact gopalgawas2004@gmail.com.', 403));
     }
 
     if (user.subscriptionStatus === 'CANCELLED' || user.subscriptionPlan === 'NO_ACTIVE_PLAN') {
-      return next(new AppError('Your subscription plan has been cancelled. Please renew your plan to create or edit documents.', 403));
+      return next(new AppError('Your account is in read-only mode (no active plan). Contact gopalgawas2004@gmail.com to activate or renew.', 403));
     }
 
     if (user.subscriptionExpiresAt && new Date(user.subscriptionExpiresAt) < new Date()) {
       const expiryDate = new Date(user.subscriptionExpiresAt).toLocaleDateString('en-IN');
-      return next(new AppError(`Your subscription expired on ${expiryDate}. Please contact your administrator to renew your license.`, 403));
+      return next(new AppError(`Your subscription expired on ${expiryDate}. Read-only access is enabled — contact gopalgawas2004@gmail.com to renew.`, 403));
     }
 
     next();

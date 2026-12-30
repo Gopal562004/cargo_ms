@@ -300,18 +300,9 @@ export async function loginUser({ email, username, identifier, password, license
     throw new AppError('This account is suspended or inactive. Contact gopalgawas2004@gmail.com to activate or renew your plan.', 403);
   }
 
-  // Check if subscription has expired (Admins are exempt)
-  if (
-    user.role !== 'ADMIN' &&
-    user.subscriptionExpiresAt &&
-    new Date(user.subscriptionExpiresAt).getTime() < Date.now()
-  ) {
-    const expiredDateStr = new Date(user.subscriptionExpiresAt).toLocaleDateString('en-IN');
-    throw new AppError(
-      `Your subscription expired on ${expiredDateStr}. Contact gopalgawas2004@gmail.com to renew your plan.`,
-      403
-    );
-  }
+  // Allow expired accounts to sign in in Read-Only Mode (they can view older docs & Settings,
+  // while write/create/edit/delete routes remain blocked by requireActiveSubscription).
+  // Suspended / deactivated accounts stay blocked.
 
   // Update last login timestamp and increment login counter
   try {
@@ -387,10 +378,7 @@ export async function desktopVerifyUser({ identifier, password, licenseKey, mach
     throw new AppError('This user account has been deactivated or suspended on the website.', 403);
   }
 
-  if (user.role !== 'ADMIN' && user.subscriptionExpiresAt && new Date(user.subscriptionExpiresAt).getTime() < Date.now()) {
-    const expDate = new Date(user.subscriptionExpiresAt).toLocaleDateString('en-IN');
-    throw new AppError(`Your subscription expired on ${expDate}. Contact gopalgawas2004@gmail.com to renew your plan.`, 403);
-  }
+  // Expired users may still verify for Read-Only Mode (write routes remain blocked by requireActiveSubscription)
 
   const { passwordHash, ...userWithoutPassword } = user;
   return {
