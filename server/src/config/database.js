@@ -55,13 +55,13 @@ const prisma =
         query: {
           async $allOperations({ args, query }) {
             let lastErr;
-            for (let attempt = 0; attempt < 3; attempt++) {
+            for (let attempt = 0; attempt < 4; attempt++) {
               try {
                 return await query(args);
               } catch (err) {
                 lastErr = err;
-                if (attempt < 2 && isTransientDbError(err)) {
-                  await new Promise((res) => setTimeout(res, 1200 * (attempt + 1)));
+                if (attempt < 3 && isTransientDbError(err)) {
+                  await new Promise((res) => setTimeout(res, 1500 * (attempt + 1)));
                   continue;
                 }
                 throw err;
