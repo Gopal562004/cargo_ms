@@ -37,10 +37,43 @@ if (process.env.ELECTRON_EMBEDDED === 'true') {
   }
 }
 
-const prisma = globalThis.prisma || new ClientClass(clientOptions);
+const basePrisma = globalThis.prisma || new ClientClass(clientOptions);
+
+const TRANSIENT_DB_CODES = new Set(['P1001', 'P1002', 'P1008', 'P1017']);
+const isTransientDbError = (err) =>
+  Boolean(
+    TRANSIENT_DB_CODES.has(err?.code) ||
+      /Can't reach database server|Server has closed the connection|ECONNRESET|ETIMEDOUT/i.test(
+        String(err?.message || '')
+      )
+  );
+
+const prisma =
+  process.env.ELECTRON_EMBEDDED === 'true' || typeof basePrisma.$extends !== 'function'
+    ? basePrisma
+    : basePrisma.$extends({
+        query: {
+          async $allOperations({ args, query }) {
+            let lastErr;
+            for (let attempt = 0; attempt < 3; attempt++) {
+              try {
+                return await query(args);
+              } catch (err) {
+                lastErr = err;
+                if (attempt < 2 && isTransientDbError(err)) {
+                  await new Promise((res) => setTimeout(res, 1200 * (attempt + 1)));
+                  continue;
+                }
+                throw err;
+              }
+            }
+            throw lastErr;
+          },
+        },
+      });
 
 if (process.env.NODE_ENV !== 'production') {
-  globalThis.prisma = prisma;
+  globalThis.prisma = basePrisma;
 }
 
 export default prisma;

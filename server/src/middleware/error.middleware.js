@@ -55,6 +55,16 @@ export function errorHandler(err, req, res, _next) {
     message = 'Invalid reference: related record not found';
   }
 
+  if (
+    err.code === 'P1001' ||
+    err.code === 'P1002' ||
+    err.code === 'P1017' ||
+    /Can't reach database server|Server has closed the connection/i.test(String(err.message || ''))
+  ) {
+    statusCode = 503;
+    message = 'Database is temporarily waking up. Please try again in a few seconds.';
+  }
+
   // ─── JWT Errors ────────────────────────────────────
   if (err.name === 'JsonWebTokenError') {
     statusCode = 401;
